@@ -198,7 +198,7 @@ rewind-os-cli --json run '{"tool":"cleanup.analyze"}'
 `rewind-os-cli tui` opens full-screen views in the terminal, for computers without a desktop or
 reached over SSH: Home (drives, memory, what is worth doing), the disk scan (folders by size,
 opened with Enter and left with Backspace, `f` for the largest files) cleanup (Space picks
-a category, Enter asks before cleaning), startup programs (Space turns one off or on) and
+a category, Enter asks before cleaning; `s` schedules it every week or every four weeks, or turns that off), startup programs (Space turns one off or on) and
 installed programs (`u` uninstalls, after asking), duplicate files, program leftovers and the
 build folders of your projects (Space picks, Enter asks before removing; one copy of each file
 always stays), running programs (`x` closes one, `F` forces it, after asking) and maintenance

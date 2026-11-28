@@ -373,7 +373,9 @@ impl App {
                 self.scan.finished(outcome);
                 Vec::new()
             }
-            Purpose::Analyze | Purpose::Clean => self.cleanup.finished(purpose, outcome),
+            Purpose::Analyze | Purpose::Clean | Purpose::Schedule | Purpose::ScheduleSet => {
+                self.cleanup.finished(purpose, outcome)
+            }
             Purpose::Startup | Purpose::StartupSet => self.startup.finished(purpose, outcome),
             Purpose::Programs | Purpose::Uninstall => self.programs.finished(purpose, outcome),
             Purpose::Duplicates | Purpose::DuplicatesTrash => {

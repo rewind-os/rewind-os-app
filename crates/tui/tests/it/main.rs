@@ -633,3 +633,34 @@ fn a_power_plan_is_switched_only_to_another_plan_and_only_where_the_system_has_p
         other => panic!("expected a switch, got {other:?}"),
     }
 }
+
+#[test]
+fn the_scheduled_cleanup_goes_round_off_weekly_four_weeks_and_off_again() {
+    use rewind_os_engine::schedule::{Frequency, Status};
+    let mut app = cleanup_view();
+    // Until the system says how it stands, the key changes nothing.
+    assert!(
+        runs(
+            &press(&mut app, &[KeyCode::Char('s')]),
+            Purpose::ScheduleSet
+        )
+        .is_none()
+    );
+    for (now, next) in [
+        (None, Some(Frequency::Weekly)),
+        (Some(Frequency::Weekly), Some(Frequency::FourWeeks)),
+        (Some(Frequency::FourWeeks), None),
+    ] {
+        let status = Status {
+            frequency: now,
+            categories: Vec::new(),
+            runs: Vec::new(),
+        };
+        app.finished(Purpose::Schedule, Ok(Response::Schedule(status)));
+        let effects = press(&mut app, &[KeyCode::Char('s')]);
+        match runs(&effects, Purpose::ScheduleSet) {
+            Some(Request::ScheduleSet { frequency }) => assert_eq!(*frequency, next),
+            other => panic!("expected a change, got {other:?}"),
+        }
+    }
+}

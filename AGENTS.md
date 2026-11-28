@@ -32,6 +32,8 @@ Layers, lowest first. A crate MUST NOT depend on a crate in a higher layer.
 
 1. Every user-visible action MUST be an engine `Request` handled in `Engine::run`. Panels change the
    system only through it, so the CLI (and future automation) can do everything the GUI can.
+   A new feature or fix MUST reach the GUI, the CLI and the terminal interface in the same
+   change (or in pull requests merged before the next release), within rule 3's limits per system.
 2. Apps MUST be Rust only: no handwritten JavaScript or TypeScript, no webview.
 3. Every tool in `TOOLS` lists the systems it works on (`.only(...)`). Elsewhere `Engine::run`
    answers `EngineError::Unsupported`; the GUI does not show the page, the CLI leaves the command

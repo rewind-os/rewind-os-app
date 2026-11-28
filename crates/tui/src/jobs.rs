@@ -40,6 +40,8 @@ pub enum Purpose {
     Apps,
     TweakSet,
     AppsRemove,
+    Vdisks,
+    Compact,
 }
 
 /// What a running request reports.

@@ -5,7 +5,7 @@
 use crate::jobs::{Jobs, Purpose};
 use crate::{
     build_folders, cleanup, duplicates, health, home, leftovers, lighten, maintenance, processes,
-    programs, scan, speed, startup, style,
+    programs, scan, speed, startup, style, vdisks,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -40,10 +40,11 @@ pub enum View {
     Health,
     Speed,
     Windows,
+    Vdisks,
 }
 
 impl View {
-    pub const ALL: [View; 13] = [
+    pub const ALL: [View; 14] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -57,6 +58,7 @@ impl View {
         View::Health,
         View::Speed,
         View::Windows,
+        View::Vdisks,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -66,6 +68,7 @@ impl View {
             View::Health => tool("disk.health") || tool("battery.health"),
             View::Speed => tool("power.list") || tool("boot.report"),
             View::Windows => tool("tweaks.list"),
+            View::Vdisks => tool("vdisk.list"),
             _ => true,
         }
     }
@@ -90,6 +93,7 @@ impl View {
             View::Health => tr("Health"),
             View::Speed => tr("Speed"),
             View::Windows => "Windows",
+            View::Vdisks => tr("Virtual disks"),
         }
     }
 
@@ -113,6 +117,7 @@ impl View {
             View::Health => &["health", "disks", "battery", "drives"],
             View::Speed => &["speed", "boot", "power", "start"],
             View::Windows => &["windows", "lighten", "tweaks", "apps"],
+            View::Vdisks => &["vdisks", "virtual", "wsl", "docker"],
         };
         names.iter().any(|n| n.starts_with(&typed))
             || self.title().to_lowercase().starts_with(&typed)
@@ -142,6 +147,7 @@ pub struct App {
     pub health: health::State,
     pub speed: speed::State,
     pub lighten: lighten::State,
+    pub vdisks: vdisks::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -166,6 +172,7 @@ impl App {
             health: health::State::default(),
             speed: speed::State::default(),
             lighten: lighten::State::default(),
+            vdisks: vdisks::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -194,6 +201,7 @@ impl App {
             View::Health => self.health.open(),
             View::Speed => self.speed.open(),
             View::Windows => self.lighten.open(),
+            View::Vdisks => self.vdisks.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -212,6 +220,7 @@ impl App {
             View::Health => self.health.captures_keys(),
             View::Speed => self.speed.captures_keys(),
             View::Windows => self.lighten.captures_keys(),
+            View::Vdisks => self.vdisks.captures_keys(),
             View::Home => false,
         }
     }
@@ -298,6 +307,7 @@ impl App {
             View::Health => self.health.key(key, jobs),
             View::Speed => self.speed.key(key, jobs),
             View::Windows => self.lighten.key(key, jobs),
+            View::Vdisks => self.vdisks.key(key, jobs),
         }
     }
 
@@ -417,6 +427,7 @@ impl App {
             Purpose::Tweaks | Purpose::Apps | Purpose::TweakSet | Purpose::AppsRemove => {
                 self.lighten.finished(purpose, outcome)
             }
+            Purpose::Vdisks | Purpose::Compact => self.vdisks.finished(purpose, outcome),
         }
     }
 
@@ -489,6 +500,7 @@ impl App {
             View::Health => self.health.draw(frame, body, jobs),
             View::Speed => self.speed.draw(frame, body, jobs),
             View::Windows => self.lighten.draw(frame, body, jobs),
+            View::Vdisks => self.vdisks.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -519,6 +531,7 @@ impl App {
                     View::Health => self.health.hints(),
                     View::Speed => self.speed.hints(),
                     View::Windows => self.lighten.hints(),
+                    View::Vdisks => self.vdisks.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

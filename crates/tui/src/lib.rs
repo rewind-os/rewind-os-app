@@ -20,6 +20,7 @@ pub mod scan;
 pub mod speed;
 pub mod startup;
 mod style;
+pub mod vdisks;
 
 pub use app::{App, Effect, View};
 pub use jobs::{Jobs, Purpose};

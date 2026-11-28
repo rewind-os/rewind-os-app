@@ -738,3 +738,43 @@ fn store_apps_are_removed_only_when_picked_and_after_asking() {
         other => panic!("expected a removal, got {other:?}"),
     }
 }
+
+#[test]
+fn a_virtual_disk_is_compacted_only_as_administrator_with_docker_closed_and_after_asking() {
+    use rewind_os_engine::vdisks::{Owner, Report, VirtualDisk};
+    let jobs = Jobs::default();
+    let report = |docker_running| Report {
+        disks: vec![VirtualDisk {
+            name: "Ubuntu".to_owned(),
+            owner: Owner::Wsl,
+            path: PathBuf::from("ext4.vhdx"),
+            bytes: 10,
+            used_inside: Some(4),
+            running: true,
+        }],
+        docker_running,
+    };
+    for (elevated, docker_running) in [(false, false), (true, true)] {
+        let mut view = rewind_os_tui::vdisks::State::default();
+        view.elevated = elevated;
+        view.finished(
+            Purpose::Vdisks,
+            Ok(Response::VirtualDisks(report(docker_running))),
+        );
+        assert!(view.key(key(KeyCode::Char('c')), &jobs).is_empty());
+        assert!(view.asking.is_none());
+        assert!(view.note.as_ref().is_some_and(|(_, error)| *error));
+    }
+    let mut view = rewind_os_tui::vdisks::State::default();
+    view.elevated = true;
+    view.finished(Purpose::Vdisks, Ok(Response::VirtualDisks(report(false))));
+    assert!(view.key(key(KeyCode::Char('c')), &jobs).is_empty());
+    assert!(view.key(key(KeyCode::Char('n')), &jobs).is_empty());
+    assert!(view.asking.is_none());
+    assert!(view.key(key(KeyCode::Char('c')), &jobs).is_empty());
+    let effects = view.key(key(KeyCode::Char('y')), &jobs);
+    match runs(&effects, Purpose::Compact) {
+        Some(Request::VdiskCompact { path }) => assert_eq!(path, &PathBuf::from("ext4.vhdx")),
+        other => panic!("expected compacting, got {other:?}"),
+    }
+}

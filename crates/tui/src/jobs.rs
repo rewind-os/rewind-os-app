@@ -34,6 +34,8 @@ pub enum Purpose {
     Power,
     PowerSet,
     Boot,
+    Schedule,
+    ScheduleSet,
 }
 
 /// What a running request reports.

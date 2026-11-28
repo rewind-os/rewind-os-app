@@ -10,7 +10,8 @@ use ratatui::layout::{Constraint, Flex, Layout, Rect};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Clear, Paragraph, Row, Table, TableState, Wrap};
 use rewind_os_engine::cleanup::{CategoryReport, CategoryResult, Disposal, Risk};
-use rewind_os_engine::format::{bytes, count};
+use rewind_os_engine::format::{bytes, count, local_date};
+use rewind_os_engine::schedule::{Frequency, Status};
 use rewind_os_engine::{Request, Response};
 use rewind_os_i18n::{tr, trf};
 use std::collections::BTreeSet;
@@ -26,6 +27,10 @@ pub struct State {
     pub error: Option<String>,
     /// Why the last key did nothing (English key).
     pub note: Option<&'static str>,
+    /// The scheduled cleanup: how often, and how its last run went.
+    pub schedule: Option<Status>,
+    /// What turning the scheduled cleanup on or off said, and whether it is an error.
+    pub schedule_note: Option<(String, bool)>,
     started: bool,
 }
 
@@ -40,7 +45,19 @@ impl State {
         if std::mem::replace(&mut self.started, true) {
             return Vec::new();
         }
-        self.analyze()
+        let mut effects = self.analyze();
+        effects.push(Effect::Run(Purpose::Schedule, Request::ScheduleStatus));
+        effects
+    }
+
+    /// The next choice for the scheduled cleanup: off, every week, every four weeks, off again.
+    fn next_frequency(&self) -> Option<Option<Frequency>> {
+        let current = self.schedule.as_ref()?.frequency;
+        Some(match current {
+            None => Some(Frequency::Weekly),
+            Some(Frequency::Weekly) => Some(Frequency::FourWeeks),
+            Some(Frequency::FourWeeks) => None,
+        })
     }
 
     fn analyze(&mut self) -> Vec<Effect> {
@@ -122,6 +139,16 @@ impl State {
             KeyCode::Char('a') => self.defaults(),
             KeyCode::Char('n') => self.selected.clear(),
             KeyCode::Char('r') => return self.analyze(),
+            // Undone with the same key, so it acts at once, as the switches in the app do.
+            KeyCode::Char('s') if jobs.running(Purpose::ScheduleSet).is_none() => {
+                if let Some(frequency) = self.next_frequency() {
+                    self.schedule_note = None;
+                    return vec![Effect::Run(
+                        Purpose::ScheduleSet,
+                        Request::ScheduleSet { frequency },
+                    )];
+                }
+            }
             KeyCode::Enter | KeyCode::Char('c') => {
                 if self.chosen().0.is_empty() {
                     self.note = Some("Pick at least one category with Space.");
@@ -155,6 +182,18 @@ impl State {
                 // Measured again, so the sizes show what is left.
                 self.analyze()
             }
+            (Purpose::Schedule, Ok(Response::Schedule(status))) => {
+                self.schedule = Some(status);
+                Vec::new()
+            }
+            (Purpose::ScheduleSet, Ok(Response::Done(message))) => {
+                self.schedule_note = Some((tr(message).to_owned(), false));
+                vec![Effect::Run(Purpose::Schedule, Request::ScheduleStatus)]
+            }
+            (Purpose::Schedule | Purpose::ScheduleSet, Err(err)) => {
+                self.schedule_note = Some((err, true));
+                Vec::new()
+            }
             (_, Err(err)) => {
                 self.error = Some(err);
                 Vec::new()
@@ -177,6 +216,7 @@ impl State {
             ("n", tr("None")),
             ("Enter", tr("Clean")),
             ("r", tr("Analyze again")),
+            ("s", tr("Clean automatically")),
         ]
     }
 
@@ -187,7 +227,7 @@ impl State {
             .map(|r| result_lines(r))
             .unwrap_or_default();
         let [summary, list, detail, done] = Layout::vertical([
-            Constraint::Length(3),
+            Constraint::Length(4),
             Constraint::Min(5),
             Constraint::Length(4),
             Constraint::Length(if results.is_empty() {
@@ -256,6 +296,7 @@ impl State {
                 style::warn(),
             ));
         }
+        top_lines.extend(self.schedule_line(jobs));
         frame.render_widget(Paragraph::new(top_lines), summary);
 
         let rows = self.reports.iter().flatten().map(|r| {
@@ -330,6 +371,76 @@ impl State {
         if self.confirming {
             self.draw_confirm(frame, area);
         }
+    }
+
+    /// The scheduled cleanup in one line: how often, and the last run.
+    fn schedule_line(&self, jobs: &Jobs) -> Option<Line<'static>> {
+        let label = Span::styled(format!("{}: ", tr("Clean automatically")), style::muted());
+        if jobs.running(Purpose::ScheduleSet).is_some() {
+            return Some(Line::from(vec![
+                label,
+                Span::styled(tr("Switching…"), style::muted()),
+            ]));
+        }
+        if let Some((text, error)) = &self.schedule_note
+            && *error
+        {
+            return Some(Line::from(vec![
+                label,
+                Span::styled(text.clone(), style::error()),
+            ]));
+        }
+        let status = self.schedule.as_ref()?;
+        let mut spans = vec![label];
+        match status.frequency {
+            Some(f) => spans.push(Span::styled(tr(f.label()), style::good())),
+            None => spans.push(Span::raw(tr("Off"))),
+        }
+        if let Some(run) = status.runs.first() {
+            spans.push(Span::styled(
+                format!(
+                    " · {}",
+                    trf(
+                        "Last run {date}: {size} freed, {files} files.",
+                        &[
+                            ("date", &local_date(run.at)),
+                            ("size", &bytes(run.bytes)),
+                            ("files", &count(run.files)),
+                        ],
+                    )
+                ),
+                style::muted(),
+            ));
+            if run.failed > 0 {
+                spans.push(Span::styled(
+                    format!(
+                        " {}",
+                        trf(
+                            "{n} files were in use and stayed.",
+                            &[("n", &count(run.failed))]
+                        )
+                    ),
+                    style::warn(),
+                ));
+            }
+            if !run.skipped.is_empty() {
+                let skipped: Vec<String> = run
+                    .skipped
+                    .iter()
+                    .map(|(id, why)| format!("{id}: {}", rewind_os_i18n::tr_text(why)))
+                    .collect();
+                spans.push(Span::styled(
+                    format!(" {}", skipped.join(" · ")),
+                    style::warn(),
+                ));
+            }
+        } else if status.frequency.is_none() {
+            spans.push(Span::styled(
+                format!(" · {}", tr("s turns it on for the safe categories")),
+                style::muted(),
+            ));
+        }
+        Some(Line::from(spans))
     }
 
     fn draw_confirm(&self, frame: &mut Frame, area: Rect) {

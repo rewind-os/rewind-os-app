@@ -664,3 +664,77 @@ fn the_scheduled_cleanup_goes_round_off_weekly_four_weeks_and_off_again() {
         }
     }
 }
+
+fn lighten_view() -> rewind_os_tui::lighten::State {
+    use rewind_os_engine::apps::StoreApp;
+    use rewind_os_engine::tweaks::{CATALOG, State, TweakStatus};
+    let mut view = rewind_os_tui::lighten::State::default();
+    // Every setting at Windows' default; those needing rights cannot be changed in this run.
+    let tweaks = CATALOG
+        .iter()
+        .map(|t| TweakStatus {
+            tweak: *t,
+            state: State::Default,
+            needs_admin: t.needs_admin(),
+        })
+        .collect();
+    view.finished(Purpose::Tweaks, Ok(Response::Tweaks(tweaks)));
+    let app = |id: &str, recommended| StoreApp {
+        id: id.to_owned(),
+        name: "App",
+        version: "1".to_owned(),
+        recommended,
+    };
+    view.finished(
+        Purpose::Apps,
+        Ok(Response::Apps(vec![
+            app("Bing.News", true),
+            app("Calculator", false),
+        ])),
+    );
+    view
+}
+
+#[test]
+fn the_recommended_settings_are_applied_after_asking_one_at_a_time_and_only_those_allowed() {
+    let mut view = lighten_view();
+    let jobs = Jobs::default();
+    let pending: Vec<String> = view
+        .pending()
+        .iter()
+        .map(|s| s.tweak.id.to_owned())
+        .collect();
+    assert!(!pending.is_empty());
+    assert!(view.pending().iter().all(|s| !s.needs_admin));
+    assert!(view.key(key(KeyCode::Char('a')), &jobs).is_empty());
+    assert!(view.asking.is_some());
+    let mut applied = Vec::new();
+    let mut effects = view.key(key(KeyCode::Char('y')), &jobs);
+    // Each answer starts the next change, never two at once.
+    while let Some(Request::TweakSet { id, applied: on }) = runs(&effects, Purpose::TweakSet) {
+        assert!(*on);
+        assert_eq!(effects.len(), 1);
+        applied.push(id.clone());
+        effects = view.finished(Purpose::TweakSet, Ok(Response::Done("Setting applied")));
+    }
+    assert_eq!(applied, pending);
+    assert!(runs(&effects, Purpose::Tweaks).is_some());
+}
+
+#[test]
+fn store_apps_are_removed_only_when_picked_and_after_asking() {
+    let mut view = lighten_view();
+    let jobs = Jobs::default();
+    // Nothing picked: removing only says so.
+    assert!(view.key(key(KeyCode::Char('x')), &jobs).is_empty());
+    assert!(view.asking.is_none());
+    assert!(view.key(key(KeyCode::Char('s')), &jobs).is_empty());
+    assert!(view.key(key(KeyCode::Char('x')), &jobs).is_empty());
+    assert!(view.key(key(KeyCode::Char('n')), &jobs).is_empty());
+    assert!(view.key(key(KeyCode::Char('x')), &jobs).is_empty());
+    let effects = view.key(key(KeyCode::Char('y')), &jobs);
+    match runs(&effects, Purpose::AppsRemove) {
+        Some(Request::AppsRemove { ids }) => assert_eq!(ids, &["Bing.News".to_owned()]),
+        other => panic!("expected a removal, got {other:?}"),
+    }
+}

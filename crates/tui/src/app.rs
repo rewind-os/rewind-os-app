@@ -4,8 +4,8 @@
 
 use crate::jobs::{Jobs, Purpose};
 use crate::{
-    build_folders, cleanup, duplicates, health, home, leftovers, maintenance, processes, programs,
-    scan, speed, startup, style,
+    build_folders, cleanup, duplicates, health, home, leftovers, lighten, maintenance, processes,
+    programs, scan, speed, startup, style,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -39,10 +39,11 @@ pub enum View {
     Maintenance,
     Health,
     Speed,
+    Windows,
 }
 
 impl View {
-    pub const ALL: [View; 12] = [
+    pub const ALL: [View; 13] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -55,6 +56,7 @@ impl View {
         View::Maintenance,
         View::Health,
         View::Speed,
+        View::Windows,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -63,6 +65,7 @@ impl View {
         match self {
             View::Health => tool("disk.health") || tool("battery.health"),
             View::Speed => tool("power.list") || tool("boot.report"),
+            View::Windows => tool("tweaks.list"),
             _ => true,
         }
     }
@@ -86,6 +89,7 @@ impl View {
             View::Maintenance => tr("Maintenance"),
             View::Health => tr("Health"),
             View::Speed => tr("Speed"),
+            View::Windows => "Windows",
         }
     }
 
@@ -108,6 +112,7 @@ impl View {
             View::Maintenance => &["maintenance"],
             View::Health => &["health", "disks", "battery", "drives"],
             View::Speed => &["speed", "boot", "power", "start"],
+            View::Windows => &["windows", "lighten", "tweaks", "apps"],
         };
         names.iter().any(|n| n.starts_with(&typed))
             || self.title().to_lowercase().starts_with(&typed)
@@ -136,6 +141,7 @@ pub struct App {
     pub maintenance: maintenance::State,
     pub health: health::State,
     pub speed: speed::State,
+    pub lighten: lighten::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -159,6 +165,7 @@ impl App {
             maintenance: maintenance::State::default(),
             health: health::State::default(),
             speed: speed::State::default(),
+            lighten: lighten::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -186,6 +193,7 @@ impl App {
             View::Maintenance => self.maintenance.open(),
             View::Health => self.health.open(),
             View::Speed => self.speed.open(),
+            View::Windows => self.lighten.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -203,6 +211,7 @@ impl App {
             View::Maintenance => self.maintenance.captures_keys(),
             View::Health => self.health.captures_keys(),
             View::Speed => self.speed.captures_keys(),
+            View::Windows => self.lighten.captures_keys(),
             View::Home => false,
         }
     }
@@ -288,6 +297,7 @@ impl App {
             View::Maintenance => self.maintenance.key(key, jobs),
             View::Health => self.health.key(key, jobs),
             View::Speed => self.speed.key(key, jobs),
+            View::Windows => self.lighten.key(key, jobs),
         }
     }
 
@@ -404,6 +414,9 @@ impl App {
             Purpose::Power | Purpose::PowerSet | Purpose::Boot => {
                 self.speed.finished(purpose, outcome)
             }
+            Purpose::Tweaks | Purpose::Apps | Purpose::TweakSet | Purpose::AppsRemove => {
+                self.lighten.finished(purpose, outcome)
+            }
         }
     }
 
@@ -475,6 +488,7 @@ impl App {
             View::Maintenance => self.maintenance.draw(frame, body, jobs),
             View::Health => self.health.draw(frame, body, jobs),
             View::Speed => self.speed.draw(frame, body, jobs),
+            View::Windows => self.lighten.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -504,6 +518,7 @@ impl App {
                     View::Maintenance => self.maintenance.hints(),
                     View::Health => self.health.hints(),
                     View::Speed => self.speed.hints(),
+                    View::Windows => self.lighten.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

@@ -11,6 +11,7 @@ pub mod health;
 pub mod home;
 pub mod jobs;
 pub mod leftovers;
+pub mod lighten;
 mod list;
 pub mod maintenance;
 pub mod processes;

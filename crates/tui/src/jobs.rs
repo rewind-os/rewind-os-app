@@ -36,6 +36,10 @@ pub enum Purpose {
     Boot,
     Schedule,
     ScheduleSet,
+    Tweaks,
+    Apps,
+    TweakSet,
+    AppsRemove,
 }
 
 /// What a running request reports.

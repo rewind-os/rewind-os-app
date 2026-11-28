@@ -102,3 +102,4 @@ by keys like k9s, through the same engine requests as the app and the CLI.
 - [x] R4.4 Running programs (closed or forced after a confirmation, turned off at startup) and maintenance (the system's own tools; what changes the system asks first and needs its rights)
 - [x] R4.5 The mouse in the terminal interface (tabs, rows, the wheel, a double click opens a folder) and running programs measured again every few seconds, the cursor staying on the same program
 - [x] R4.6 Health in the terminal interface (each drive's health and figures, the battery, optimizing after a confirmation); views of other systems are left out, and views past the tenth are reached with Tab or `:`
+- [x] R4.7 Speed in the terminal interface: the start's figures, recent starts and what slowed them (Windows: as administrator), and the power plan, switched with Enter (Windows' power mode opens in Settings with `s`)

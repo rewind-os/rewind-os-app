@@ -594,3 +594,42 @@ fn measuring_again_keeps_the_cursor_on_the_same_program() {
         .map(|p| p.name.clone());
     assert_eq!(selected.as_deref(), Some("browser"));
 }
+
+#[test]
+fn a_power_plan_is_switched_only_to_another_plan_and_only_where_the_system_has_plans() {
+    use rewind_os_engine::power::{Kind, Plan, Report};
+    let mut app = App::new(PathBuf::from("."));
+    let mut typed = vec![KeyCode::Char(':')];
+    typed.extend("speed".chars().map(KeyCode::Char));
+    typed.push(KeyCode::Enter);
+    let opened = press(&mut app, &typed);
+    let has_plans = rewind_os_engine::tool("power.list").is_some_and(|t| t.available());
+    assert_eq!(app.view == View::Speed, has_plans);
+    if !has_plans {
+        return;
+    }
+    assert!(runs(&opened, Purpose::Power).is_some());
+    let plan = |id: &str, kind, active| Plan {
+        id: id.to_owned(),
+        name: id.to_owned(),
+        kind,
+        active,
+        degraded: None,
+    };
+    let report = Report {
+        plans: vec![
+            plan("saver", Kind::Saver, false),
+            plan("balanced", Kind::Balanced, true),
+        ],
+        mode_plugged_in: None,
+        mode_on_battery: None,
+    };
+    app.finished(Purpose::Power, Ok(Response::Power(report)));
+    // The cursor starts on the plan in use, and choosing it again changes nothing.
+    assert!(runs(&press(&mut app, &[KeyCode::Enter]), Purpose::PowerSet).is_none());
+    let effects = press(&mut app, &[KeyCode::Up, KeyCode::Enter]);
+    match runs(&effects, Purpose::PowerSet) {
+        Some(Request::PowerSet { id }) => assert_eq!(id, "saver"),
+        other => panic!("expected a switch, got {other:?}"),
+    }
+}

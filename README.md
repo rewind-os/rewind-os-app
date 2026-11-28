@@ -202,7 +202,9 @@ a category, Enter asks before cleaning), startup programs (Space turns one off o
 installed programs (`u` uninstalls, after asking), duplicate files, program leftovers and the
 build folders of your projects (Space picks, Enter asks before removing; one copy of each file
 always stays), running programs (`x` closes one, `F` forces it, after asking) and maintenance
-(the system's own tools). `/` filters a list. `1`–`9` and `0`, Tab or a view's name after `:`
+(the system's own tools), health (drives and the battery; `o` optimizes the drives after
+asking) and speed (how long the computer takes to start and what slowed it, and the power plan:
+Enter switches to the plan under the cursor). Views a system does not have are left out. `/` filters a list. `1`–`9` and `0`, Tab or a view's name after `:`
 (`:disk`, `:processes`…) switch views, Esc stops what is running, `?` lists
 the keys and `q` quits. Without a desktop, start it with `sudo` to uninstall Linux packages:
 the password is otherwise asked in a window. The mouse works too: click a tab or a row, scroll

@@ -104,3 +104,4 @@ by keys like k9s, through the same engine requests as the app and the CLI.
 - [x] R4.6 Health in the terminal interface (each drive's health and figures, the battery, optimizing after a confirmation); views of other systems are left out, and views past the tenth are reached with Tab or `:`
 - [x] R4.7 Speed in the terminal interface: the start's figures, recent starts and what slowed them (Windows: as administrator), and the power plan, switched with Enter (Windows' power mode opens in Settings with `s`)
 - [x] R4.8 The scheduled cleanup in the terminal interface's cleanup view: how often and how its last run went; `s` goes round off, every week and every four weeks
+- [x] R4.9 Windows in the terminal interface (Windows only): each setting turned off or undone with Space, the recommended ones after a confirmation, one at a time; preinstalled Store apps removed after a confirmation

@@ -5,7 +5,7 @@
 use crate::jobs::{Jobs, Purpose};
 use crate::{
     build_folders, cleanup, duplicates, health, home, leftovers, maintenance, processes, programs,
-    scan, startup, style,
+    scan, speed, startup, style,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -38,10 +38,11 @@ pub enum View {
     Processes,
     Maintenance,
     Health,
+    Speed,
 }
 
 impl View {
-    pub const ALL: [View; 11] = [
+    pub const ALL: [View; 12] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -53,6 +54,7 @@ impl View {
         View::Processes,
         View::Maintenance,
         View::Health,
+        View::Speed,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -60,6 +62,7 @@ impl View {
         let tool = |id: &str| rewind_os_engine::tool(id).is_some_and(|t| t.available());
         match self {
             View::Health => tool("disk.health") || tool("battery.health"),
+            View::Speed => tool("power.list") || tool("boot.report"),
             _ => true,
         }
     }
@@ -82,6 +85,7 @@ impl View {
             View::Processes => tr("Processes"),
             View::Maintenance => tr("Maintenance"),
             View::Health => tr("Health"),
+            View::Speed => tr("Speed"),
         }
     }
 
@@ -103,6 +107,7 @@ impl View {
             View::Processes => &["processes", "ps", "top"],
             View::Maintenance => &["maintenance"],
             View::Health => &["health", "disks", "battery", "drives"],
+            View::Speed => &["speed", "boot", "power", "start"],
         };
         names.iter().any(|n| n.starts_with(&typed))
             || self.title().to_lowercase().starts_with(&typed)
@@ -130,6 +135,7 @@ pub struct App {
     pub processes: processes::State,
     pub maintenance: maintenance::State,
     pub health: health::State,
+    pub speed: speed::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -152,6 +158,7 @@ impl App {
             processes: processes::State::default(),
             maintenance: maintenance::State::default(),
             health: health::State::default(),
+            speed: speed::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -178,6 +185,7 @@ impl App {
             View::Processes => self.processes.open(),
             View::Maintenance => self.maintenance.open(),
             View::Health => self.health.open(),
+            View::Speed => self.speed.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -194,6 +202,7 @@ impl App {
             View::Processes => self.processes.captures_keys(),
             View::Maintenance => self.maintenance.captures_keys(),
             View::Health => self.health.captures_keys(),
+            View::Speed => self.speed.captures_keys(),
             View::Home => false,
         }
     }
@@ -278,6 +287,7 @@ impl App {
             View::Processes => self.processes.key(key, jobs),
             View::Maintenance => self.maintenance.key(key, jobs),
             View::Health => self.health.key(key, jobs),
+            View::Speed => self.speed.key(key, jobs),
         }
     }
 
@@ -389,6 +399,9 @@ impl App {
                 self.health.finished(purpose, outcome);
                 Vec::new()
             }
+            Purpose::Power | Purpose::PowerSet | Purpose::Boot => {
+                self.speed.finished(purpose, outcome)
+            }
         }
     }
 
@@ -459,6 +472,7 @@ impl App {
             View::Processes => self.processes.draw(frame, body, jobs),
             View::Maintenance => self.maintenance.draw(frame, body, jobs),
             View::Health => self.health.draw(frame, body, jobs),
+            View::Speed => self.speed.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -487,6 +501,7 @@ impl App {
                     View::Processes => self.processes.hints(jobs),
                     View::Maintenance => self.maintenance.hints(),
                     View::Health => self.health.hints(),
+                    View::Speed => self.speed.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

@@ -16,6 +16,7 @@ pub mod maintenance;
 pub mod processes;
 pub mod programs;
 pub mod scan;
+pub mod speed;
 pub mod startup;
 mod style;
 

@@ -31,6 +31,9 @@ pub enum Purpose {
     Health,
     Battery,
     Optimize,
+    Power,
+    PowerSet,
+    Boot,
 }
 
 /// What a running request reports.

@@ -22,6 +22,8 @@ pub enum Action {
     JournalVacuum,
     KernelsList,
     KernelsClean,
+    SnapsList,
+    SnapsClean,
     ComponentStore,
     ComponentCleanup,
     RestoreList,
@@ -33,11 +35,13 @@ pub enum Action {
 }
 
 impl Action {
-    const ALL: [Action; 12] = [
+    const ALL: [Action; 14] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
         Action::KernelsClean,
+        Action::SnapsList,
+        Action::SnapsClean,
         Action::ComponentStore,
         Action::ComponentCleanup,
         Action::RestoreList,
@@ -55,6 +59,10 @@ impl Action {
             Action::KernelsList => Request::KernelsList,
             Action::KernelsClean => Request::KernelsClean {
                 releases: Vec::new(),
+            },
+            Action::SnapsList => Request::SnapsList,
+            Action::SnapsClean => Request::SnapsClean {
+                revisions: Vec::new(),
             },
             Action::ComponentStore => Request::AnalyzeComponentStore,
             Action::ComponentCleanup => Request::ComponentCleanup,
@@ -74,6 +82,7 @@ impl Action {
         match self {
             Action::JournalUsage | Action::JournalVacuum => tr("System journal"),
             Action::KernelsList | Action::KernelsClean => tr("Old kernels"),
+            Action::SnapsList | Action::SnapsClean => tr("Old Snap revisions"),
             Action::ComponentStore | Action::ComponentCleanup => tr("Windows component store"),
             Action::RestoreList | Action::RestoreClean => tr("Restore points"),
             Action::DriversList | Action::DriversClean => tr("Old driver packages"),
@@ -87,6 +96,8 @@ impl Action {
             Action::JournalVacuum => tr("Keep only the last two weeks"),
             Action::KernelsList => tr("Check"),
             Action::KernelsClean => tr("Remove old kernels"),
+            Action::SnapsList => tr("Check"),
+            Action::SnapsClean => tr("Remove old revisions"),
             Action::ComponentStore => tr("Measure real size"),
             Action::ComponentCleanup => tr("Remove old components"),
             Action::RestoreList => tr("Check"),
@@ -105,6 +116,9 @@ impl Action {
             ),
             Action::KernelsList | Action::KernelsClean => tr(
                 "Each kernel update installs the new kernel next to the old ones, in /boot and /lib/modules. The kernel running now and the newest always stay.",
+            ),
+            Action::SnapsList | Action::SnapsClean => tr(
+                "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.",
             ),
             Action::ComponentStore | Action::ComponentCleanup => tr(
                 "The WinSxS folder looks huge in a disk scan because most of its files are shared with Windows itself. This measures its real size and removes old versions of updated components.",
@@ -155,6 +169,13 @@ impl Action {
                 ),
                 tr("Remove"),
             ),
+            Action::SnapsClean => (
+                tr("Remove old Snap revisions?"),
+                tr(
+                    "The old revisions are removed with snap, which asks for your password once. The revision each snap uses stays; going back to an old one will no longer be possible.",
+                ),
+                tr("Remove"),
+            ),
             Action::RestoreClean => (
                 tr("Delete old restore points?"),
                 tr(
@@ -171,6 +192,7 @@ impl Action {
             ),
             Action::JournalUsage
             | Action::KernelsList
+            | Action::SnapsList
             | Action::ComponentStore
             | Action::RestoreList
             | Action::DriversList => return None,
@@ -216,7 +238,19 @@ impl State {
 
     fn run(&mut self, action: Action) -> Vec<Effect> {
         self.output = None;
-        vec![Effect::Run(Purpose::Maintenance, action.request())]
+        let request = action.request();
+        // One password for every old revision, as in the app, instead of one per revision.
+        let request = if action == Action::SnapsClean
+            && !self.elevated
+            && rewind_os_engine::elevated::available()
+        {
+            Request::RunElevated {
+                request: Box::new(request),
+            }
+        } else {
+            request
+        };
+        vec![Effect::Run(Purpose::Maintenance, request)]
     }
 
     pub fn key(&mut self, key: KeyEvent, jobs: &Jobs) -> Vec<Effect> {
@@ -268,6 +302,40 @@ impl State {
             Ok(Response::RestorePoints(report)) => (restore_lines(&report), false),
             Ok(Response::Drivers(report)) => (driver_lines(&report), false),
             Ok(Response::Kernels(report)) => (kernel_lines(&report), false),
+            Ok(Response::Snaps(report)) => (snap_lines(&report), false),
+            Ok(Response::SnapsRemoved(done)) => removed_lines(
+                done.removed.len(),
+                done.bytes,
+                done.failed
+                    .iter()
+                    .map(|(id, why)| (id.as_str(), why.as_str())),
+            ),
+            // Run with administrator rights: the same answer, as JSON.
+            Ok(Response::Elevated(value)) if value["kind"] == "snaps_removed" => {
+                let data = &value["data"];
+                let failed: Vec<(String, String)> = data["failed"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|pair| {
+                        Some((
+                            pair.get(0)?.as_str()?.to_owned(),
+                            pair.get(1)?.as_str()?.to_owned(),
+                        ))
+                    })
+                    .collect();
+                removed_lines(
+                    data["removed"].as_array().map_or(0, Vec::len),
+                    data["bytes"].as_u64().unwrap_or(0),
+                    failed.iter().map(|(id, why)| (id.as_str(), why.as_str())),
+                )
+            }
+            Ok(Response::Elevated(value)) if value["kind"] == "done" => (
+                vec![rewind_os_i18n::tr_text(
+                    value["data"].as_str().unwrap_or_default(),
+                )],
+                false,
+            ),
             Ok(Response::KernelsRemoved(done)) => {
                 let mut lines = vec![trf(
                     "Removed {n} old kernels, {size}.",
@@ -484,6 +552,43 @@ fn driver_lines(report: &rewind_os_engine::drivers::Report) -> Vec<String> {
             &[("n", &count(report.old_in_use as u64))],
         ));
     }
+    lines
+}
+
+/// What removing old Snap revisions did, and what was kept with why.
+fn removed_lines<'a>(
+    removed: usize,
+    size: u64,
+    failed: impl Iterator<Item = (&'a str, &'a str)>,
+) -> (Vec<String>, bool) {
+    let mut lines = vec![trf(
+        "Removed {n} old revisions, {size}.",
+        &[("n", &count(removed as u64)), ("size", &bytes(size))],
+    )];
+    lines.extend(failed.map(|(id, why)| format!("{id}: {}", rewind_os_i18n::tr_text(why))));
+    let error = lines.len() > 1;
+    (lines, error)
+}
+
+/// The old Snap revisions and what they take.
+fn snap_lines(report: &rewind_os_engine::snaps::Report) -> Vec<String> {
+    let mut lines = vec![if report.old.is_empty() {
+        tr("No old revisions: Snap keeps only the ones in use.").to_owned()
+    } else {
+        trf(
+            "{n} old revisions take {size}.",
+            &[
+                ("n", &count(report.old.len() as u64)),
+                ("size", &bytes(report.reclaimable())),
+            ],
+        )
+    }];
+    lines.extend(
+        report
+            .old
+            .iter()
+            .map(|r| format!("{:>10}  {}  {}", bytes(r.bytes), r.name, r.version)),
+    );
     lines
 }
 

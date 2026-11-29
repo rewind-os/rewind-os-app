@@ -140,6 +140,9 @@ enum Command {
     /// Old kernels left by kernel updates (Linux, with APT).
     #[command(subcommand)]
     Kernels(Kernels),
+    /// Old revisions Snap keeps of each snap (Linux).
+    #[command(subcommand)]
+    Snaps(Snaps),
     /// Windows restore points and shadow copies (need administrator rights).
     #[command(subcommand)]
     Restore(Restore),
@@ -332,6 +335,20 @@ enum Kernels {
 }
 
 #[derive(Subcommand)]
+enum Snaps {
+    /// The old revisions Snap keeps, and the space they take.
+    List,
+    /// Remove them (asks for the password; going back to them is no longer possible). The
+    /// revision each snap uses stays.
+    Clean {
+        /// Only these revisions (`firefox@4090`), as `snaps list` names them.
+        revisions: Vec<String>,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum Restore {
     /// The restore points and shadow copies, and the space they take.
     List,
@@ -400,6 +417,7 @@ const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
     ("vdisks", "vdisk.list"),
     ("drivers", "drivers.list"),
     ("kernels", "kernels.list"),
+    ("snaps", "snaps.list"),
     ("restore", "restore.list"),
     ("power", "power.list"),
     ("boot", "boot.report"),
@@ -691,6 +709,11 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         Command::Kernels(Kernels::Clean { releases, yes }) => {
             confirm(yes)?;
             Request::KernelsClean { releases }
+        }
+        Command::Snaps(Snaps::List) => Request::SnapsList,
+        Command::Snaps(Snaps::Clean { revisions, yes }) => {
+            confirm(yes)?;
+            Request::SnapsClean { revisions }
         }
         Command::Restore(Restore::List) => Request::RestoreList,
         Command::Restore(Restore::Clean { yes }) => {
@@ -1740,6 +1763,48 @@ fn print_human(response: &Response, top: usize) {
             );
             for (release, why) in &done.failed {
                 eprintln!("{}", paint::warn(format!("{release}: {}", tr_text(why))));
+            }
+        }
+        Response::Snaps(report) => {
+            for r in &report.old {
+                println!(
+                    "{}  {:<28} {}",
+                    paint::size(format!("{:>10}", bytes(r.bytes))),
+                    r.id(),
+                    paint::muted(&r.version)
+                );
+            }
+            if report.old.is_empty() {
+                println!(
+                    "{}",
+                    paint::good(tr("No old revisions: Snap keeps only the ones in use."))
+                );
+            } else {
+                println!(
+                    "\n{}",
+                    paint::heading(trf(
+                        "{n} old revisions take {size}.",
+                        &[
+                            ("n", &count(report.old.len() as u64)),
+                            ("size", &bytes(report.reclaimable()))
+                        ],
+                    ))
+                );
+            }
+        }
+        Response::SnapsRemoved(done) => {
+            println!(
+                "{}",
+                trf(
+                    "Removed {n} old revisions, {size}.",
+                    &[
+                        ("n", &count(done.removed.len() as u64)),
+                        ("size", &bytes(done.bytes))
+                    ],
+                )
+            );
+            for (id, why) in &done.failed {
+                eprintln!("{}", paint::warn(format!("{id}: {}", tr_text(why))));
             }
         }
         Response::RestorePoints(report) => {

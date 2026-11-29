@@ -106,3 +106,13 @@ by keys like k9s, through the same engine requests as the app and the CLI.
 - [x] R4.8 The scheduled cleanup in the terminal interface's cleanup view: how often and how its last run went; `s` goes round off, every week and every four weeks
 - [x] R4.9 Windows in the terminal interface (Windows only): each setting turned off or undone with Space, the recommended ones after a confirmation, one at a time; preinstalled Store apps removed after a confirmation
 - [x] R4.10 Virtual disks in the terminal interface (Windows only): what each WSL or Docker disk takes and could give back, compacted after a confirmation, as administrator and with Docker closed
+
+## R5 — More space back on each system
+
+Places that keep gigabytes no category reaches yet.
+
+- [x] R5.1 Linux: old Snap revisions (snapd keeps two or three of every snap), removed after a confirmation with one password; the revision in use always stays
+- [ ] R5.2 Linux: Flatpak runtimes no installed app uses any more
+- [ ] R5.3 macOS: Time Machine's local snapshots, what they take and deleting them after a confirmation
+- [ ] R5.4 Home recommends old kernels, Snap revisions and driver packages when they take a lot
+- [ ] R5.5 Free space over time: each drive's free space recorded when the app runs, a trend on Home and when the drive would fill up at that pace

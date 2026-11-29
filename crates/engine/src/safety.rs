@@ -678,6 +678,21 @@ pub fn is_removable_kernel(release: &str, running: &str, newest: &str) -> bool {
         && crate::packages::safe_package_name(release)
 }
 
+/// Whether a Snap revision may be removed: only one snapd marks `disabled` (an old revision it
+/// keeps to go back to, never the one in use), with a revision number and a snap name that
+/// cannot be read as options of `snap`.
+pub fn is_removable_snap_revision(name: &str, revision: &str, notes: &str) -> bool {
+    let disabled = notes.split(',').any(|n| n.trim() == "disabled");
+    disabled
+        && !revision.is_empty()
+        && revision.bytes().all(|b| b.is_ascii_digit())
+        && !name.is_empty()
+        && !name.starts_with('-')
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
 /// Whether `name` is the name Windows gives a driver package it added (`oem12.inf`): the only
 /// driver packages Rewind OS may remove, and the only text it passes to `pnputil`.
 pub fn is_oem_driver_name(name: &str) -> bool {

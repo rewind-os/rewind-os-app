@@ -29,6 +29,7 @@ pub mod restore;
 pub mod safety;
 pub mod scan;
 pub mod schedule;
+pub mod snaps;
 pub mod startup;
 pub mod system;
 pub mod task;
@@ -386,6 +387,17 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(LINUX),
     ToolSpec::new(
+        "snaps.list",
+        "List the old revisions Snap keeps of each snap, and the space they take",
+    )
+    .only(LINUX),
+    ToolSpec::new(
+        "snaps.clean",
+        "Remove old Snap revisions; the one each snap uses stays",
+    )
+    .changes()
+    .only(LINUX),
+    ToolSpec::new(
         "restore.list",
         "List restore points and the other shadow copies of each drive, and the space they take",
     )
@@ -589,6 +601,14 @@ pub enum Request {
         #[serde(default)]
         releases: Vec<String>,
     },
+    #[serde(rename = "snaps.list")]
+    SnapsList,
+    /// Revisions (`firefox@4090`) as `snaps.list` gave them; empty means every old one.
+    #[serde(rename = "snaps.clean")]
+    SnapsClean {
+        #[serde(default)]
+        revisions: Vec<String>,
+    },
     #[serde(rename = "restore.list")]
     RestoreList,
     #[serde(rename = "restore.clean")]
@@ -627,6 +647,8 @@ pub enum Response {
     ScheduledRun(schedule::Run),
     Kernels(kernels::Report),
     KernelsRemoved(kernels::Removed),
+    Snaps(snaps::Report),
+    SnapsRemoved(snaps::Removed),
     RestorePoints(restore::Report),
     RestoreCleaned(restore::Cleaned),
     Update(update::Status),
@@ -818,6 +840,10 @@ impl Engine {
             }
             Request::ScheduleRun => schedule::run(task).map(Response::ScheduledRun),
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
+            Request::SnapsList => snaps::list(task).map(Response::Snaps),
+            Request::SnapsClean { revisions } => {
+                snaps::remove(&revisions, task).map(Response::SnapsRemoved)
+            }
             Request::KernelsClean { releases } => {
                 kernels::remove(&releases, task).map(Response::KernelsRemoved)
             }
@@ -891,6 +917,8 @@ impl Request {
             Request::ScheduleRun => "schedule.run",
             Request::KernelsList => "kernels.list",
             Request::KernelsClean { .. } => "kernels.clean",
+            Request::SnapsList => "snaps.list",
+            Request::SnapsClean { .. } => "snaps.clean",
             Request::RestoreList => "restore.list",
             Request::RestoreClean => "restore.clean",
             Request::Hibernation { .. } => "maintenance.hibernation",

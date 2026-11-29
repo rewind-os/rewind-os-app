@@ -1085,3 +1085,15 @@ Applying…	Aplicando…
 Some of this needs administrator rights.	Parte de esto necesita permisos de administrador.
 Compacting	Compactando
 Compacting needs administrator rights.	Compactar necesita permisos de administrador.
+Old Snap revisions	Revisiones antiguas de Snap
+Remove old revisions	Quitar revisiones antiguas
+Remove old Snap revisions?	¿Quitar las revisiones antiguas de Snap?
+No old revisions: Snap keeps only the ones in use.	No hay revisiones antiguas: Snap solo guarda las que usa.
+{n} old revisions take {size}.	{n} revisiones antiguas ocupan {size}.
+Removed {n} old revisions, {size}.	Se quitaron {n} revisiones antiguas, {size}.
+Reading the installed snaps	Leyendo los snaps instalados
+Removing old snap revisions	Quitando revisiones antiguas de snaps
+Snap is not installed on this system.	Snap no está instalado en este sistema.
+This is not an old revision: it is the one in use, or it is gone.	No es una revisión antigua: es la que está en uso, o ya no existe.
+After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.	Tras cada actualización, Snap guarda las revisiones anteriores de cada snap para poder volver a ellas. La revisión que usa cada snap siempre se queda.
+The old revisions are removed with snap, which asks for your password once. The revision each snap uses stays; going back to an old one will no longer be possible.	Las revisiones antiguas se quitan con snap, que pide tu contraseña una vez. La revisión que usa cada snap se queda; ya no se podrá volver a una antigua.

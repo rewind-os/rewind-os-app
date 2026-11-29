@@ -19,7 +19,9 @@ large forgotten files and programs that start with the system for no reason.
 - **Home**: recommendations for this computer (a drive almost full, junk worth cleaning, too
   many startup programs, duplicates in Downloads, leftovers of removed programs…), each with a
   button that does it; drives (SSD/HDD), memory, and Windows' own large files (`hiberfil.sys`,
-  `pagefile.sys`).
+  `pagefile.sys`). After a couple of weeks of use, each drive shows how fast it fills up and,
+  when it would be full within two months, Home says so (one figure a day per drive, free and
+  total space only, stays on this computer in the app's data folder).
 - **Disk analyzer**: scans a drive or folder in parallel; folder list, treemap, largest files and
   size per file type. Run as administrator on Windows, it reads an NTFS drive's master file table
   in one pass, in seconds. "What changed" names the folders that grew or shrank most since the

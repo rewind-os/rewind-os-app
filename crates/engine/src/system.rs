@@ -17,6 +17,15 @@ pub struct Overview {
     pub elevated: bool,
     pub drives: Vec<Drive>,
     pub system_files: Vec<SystemFile>,
+    /// How the free space of each fixed drive moved over the last weeks, where known.
+    pub trends: Vec<crate::space::Trend>,
+}
+
+impl Overview {
+    /// How the free space of the drive at `mount` moves, when known.
+    pub fn trend(&self, mount: &std::path::Path) -> Option<&crate::space::Trend> {
+        self.trends.iter().find(|t| t.mount == mount)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -78,7 +87,7 @@ pub fn overview() -> Overview {
         .or_else(|_| System::name())
         .unwrap_or_else(|_| "Unknown".to_owned());
     let disks = Disks::new_with_refreshed_list().ok();
-    let drives = disks
+    let drives: Vec<Drive> = disks
         .as_ref()
         .map(|d| &d[..])
         .unwrap_or_default()
@@ -106,6 +115,7 @@ pub fn overview() -> Overview {
         memory_used: sys.as_ref().map(|s| s.used_memory()).unwrap_or(0),
         uptime_secs: System::uptime().unwrap_or(0),
         elevated: elevation::is_elevated(),
+        trends: crate::space::observe(&drives),
         drives,
         system_files: system_files(),
     }

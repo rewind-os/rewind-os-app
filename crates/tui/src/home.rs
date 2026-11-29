@@ -108,6 +108,15 @@ impl State {
                             "{free} free of {total}",
                             &[("free", &bytes(d.available)), ("total", &bytes(d.total))],
                         )),
+                        o.trend(&d.mount)
+                            .and_then(trend_text)
+                            .map(|(text, soon)| {
+                                Line::styled(
+                                    text,
+                                    if soon { style::warn() } else { style::muted() },
+                                )
+                            })
+                            .unwrap_or_default(),
                     ])
                 });
                 let table = Table::new(
@@ -118,10 +127,11 @@ impl State {
                         Constraint::Length(20),
                         Constraint::Length(5),
                         Constraint::Fill(2),
+                        Constraint::Fill(3),
                     ],
                 )
                 .header(
-                    Row::new(vec![tr("Drive"), "", tr("Used"), "", tr("Space")])
+                    Row::new(vec![tr("Drive"), "", tr("Used"), "", tr("Space"), ""])
                         .style(style::muted()),
                 )
                 .block(block("Drives"));
@@ -182,4 +192,18 @@ fn recommendation(r: &Recommendation) -> Vec<Line<'static>> {
         Line::from(first),
         Line::styled(format!("  {}", tr(r.detail)), style::muted()),
     ]
+}
+
+/// How fast a drive fills up, and whether it is full within about two months.
+fn trend_text(trend: &rewind_os_engine::space::Trend) -> Option<(String, bool)> {
+    let size = bytes(trend.weekly_loss()?);
+    let weeks = trend.full_in_weeks();
+    let text = match weeks {
+        Some(weeks) => trf(
+            "Full in about {weeks} weeks at {size} a week",
+            &[("weeks", &weeks.to_string()), ("size", &size)],
+        ),
+        None => trf("Loses {size} of free space a week", &[("size", &size)]),
+    };
+    Some((text, weeks.is_some_and(|w| w <= 9)))
 }

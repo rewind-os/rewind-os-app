@@ -1101,3 +1101,7 @@ The old revisions are removed with snap, which asks for your password once. The 
 {n} old Snap revisions take {size}	{n} revisiones antiguas de Snap ocupan {size}
 {n} old driver packages take {size}	{n} paquetes de drivers antiguos ocupan {size}
 Updates leave the previous versions behind. Removing them keeps the ones in use and the newest.	Las actualizaciones dejan atrás las versiones anteriores. Al quitarlas se quedan las que están en uso y las más nuevas.
+Loses {size} of free space a week	Pierde {size} de espacio libre a la semana
+Full in about {weeks} weeks at {size} a week	Lleno en unas {weeks} semanas a {size} por semana
+At this pace, {drive} fills up in about {weeks} weeks	A este ritmo, {drive} se llena en unas {weeks} semanas
+Its free space has gone down steadily over the last weeks. See what grew.	Su espacio libre ha bajado de forma constante en las últimas semanas. Mira qué ha crecido.

@@ -115,4 +115,4 @@ Places that keep gigabytes no category reaches yet.
 - [ ] R5.2 Linux: Flatpak runtimes no installed app uses any more (waits for a way to list them without removing: `flatpak uninstall --unused` has no dry run)
 - [ ] R5.3 macOS: Time Machine's local snapshots, what they take and deleting them after a confirmation
 - [x] R5.4 Home recommends old kernels, Snap revisions and driver packages when they take 500 MB or more, sooner when the system drive is tight
-- [ ] R5.5 Free space over time: each drive's free space recorded when the app runs, a trend on Home and when the drive would fill up at that pace
+- [x] R5.5 Free space over time: each drive's free space recorded when the app runs, a trend on Home and when the drive would fill up at that pace

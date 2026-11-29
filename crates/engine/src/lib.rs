@@ -30,6 +30,7 @@ pub mod safety;
 pub mod scan;
 pub mod schedule;
 pub mod snaps;
+pub mod space;
 pub mod startup;
 pub mod system;
 pub mod task;

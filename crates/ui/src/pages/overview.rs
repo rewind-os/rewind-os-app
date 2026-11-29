@@ -388,8 +388,33 @@ fn drives(ui: &mut egui::Ui, shared: &mut Shared, overview: &Overview) {
                         });
                 });
             });
+            if let Some(trend) = overview.trend(&drive.mount)
+                && let Some(text) = trend_text(trend)
+            {
+                ui.add_space(6.0);
+                let colour = if trend.full_in_weeks().is_some_and(|w| w <= 9) {
+                    t.warn
+                } else {
+                    t.text_muted
+                };
+                ui.label(RichText::new(text).small().color(colour));
+            }
         });
     });
+}
+
+/// How fast a drive fills up, from the free space of the last weeks.
+fn trend_text(trend: &rewind_os_engine::space::Trend) -> Option<String> {
+    let size = bytes(trend.weekly_loss()?);
+    let weeks = trend.full_in_weeks();
+    let text = match weeks {
+        Some(weeks) => trf(
+            "Full in about {weeks} weeks at {size} a week",
+            &[("weeks", &weeks.to_string()), ("size", &size)],
+        ),
+        None => trf("Loses {size} of free space a week", &[("size", &size)]),
+    };
+    Some(text)
 }
 
 /// The computer, its memory as a gauge, and Windows' own large files as shares of their total.

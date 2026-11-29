@@ -26,6 +26,7 @@ fn drive(total_gb: u64, free_gb: u64) -> DriveFact {
         total: total_gb * GB,
         available: free_gb * GB,
         removable: false,
+        full_in_days: None,
     }
 }
 
@@ -267,4 +268,26 @@ fn what_updates_left_behind_is_named_only_when_it_takes_a_lot() {
     let roomy = all.first().map(|r| r.level);
     let tight = advice(large, None, None, 60).first().map(|r| r.level);
     assert!(tight.is_some() && tight < roomy);
+}
+
+#[test]
+fn a_drive_filling_up_soon_is_named_unless_it_is_already_almost_full() {
+    let advice = |free_gb, full_in_days| {
+        rules(&Facts {
+            drives: vec![DriveFact {
+                full_in_days,
+                ..drive(500, free_gb)
+            }],
+            ..Facts::default()
+        })
+        .into_iter()
+        .map(|r| r.id)
+        .collect::<Vec<_>>()
+    };
+    assert!(advice(150, Some(30)).contains(&"drive_filling"));
+    assert!(!advice(150, Some(400)).contains(&"drive_filling"));
+    assert!(!advice(150, None).contains(&"drive_filling"));
+    // Almost full already says more than how soon.
+    let full = advice(20, Some(10));
+    assert!(full.contains(&"drive_full") && !full.contains(&"drive_filling"));
 }

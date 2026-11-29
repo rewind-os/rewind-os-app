@@ -94,7 +94,12 @@ pub struct DriveFact {
     pub total: u64,
     pub available: u64,
     pub removable: bool,
+    /// Days until it is full at the pace of the last weeks, when it fills up.
+    pub full_in_days: Option<u64>,
 }
+
+/// A drive that fills up within this many days at its pace is named on Home.
+const FILLS_SOON_DAYS: u64 = 60;
 
 /// What the rules look at.
 #[derive(Debug, Clone, Default)]
@@ -230,8 +235,24 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
                 saving: None,
                 action: Action::Analyze { path: d.mount.clone() },
             });
-        } else if free_share < 0.20 {
-            system_drive_tight = true;
+        } else {
+            if free_share < 0.20 {
+                system_drive_tight = true;
+            }
+            if let Some(days) = d.full_in_days.filter(|days| *days <= FILLS_SOON_DAYS) {
+                out.push(Recommendation {
+                    id: "drive_filling",
+                    level: Level::Suggested,
+                    title: "At this pace, {drive} fills up in about {weeks} weeks",
+                    detail: "Its free space has gone down steadily over the last weeks. See what grew.",
+                    args: vec![
+                        ("drive", d.mount.display().to_string()),
+                        ("weeks", days.div_ceil(7).max(1).to_string()),
+                    ],
+                    saving: None,
+                    action: Action::Analyze { path: d.mount.clone() },
+                });
+            }
         }
     }
 
@@ -639,6 +660,11 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                     total: d.total,
                     available: d.available,
                     removable: d.removable,
+                    full_in_days: overview
+                        .trends
+                        .iter()
+                        .find(|t| t.mount == d.mount)
+                        .and_then(|t| t.full_in_days),
                 })
                 .collect(),
             cleanup: cleanup.join().unwrap_or_default(),

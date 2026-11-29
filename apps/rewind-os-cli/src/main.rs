@@ -960,6 +960,19 @@ fn print_human(response: &Response, top: usize) {
                     d.file_system,
                     d.label
                 );
+                if let Some(trend) = o.trend(&d.mount)
+                    && let Some(loss) = trend.weekly_loss()
+                {
+                    let size = bytes(loss);
+                    let text = match trend.full_in_weeks() {
+                        Some(weeks) => trf(
+                            "Full in about {weeks} weeks at {size} a week",
+                            &[("weeks", &weeks.to_string()), ("size", &size)],
+                        ),
+                        None => trf("Loses {size} of free space a week", &[("size", &size)]),
+                    };
+                    println!("       {}", paint::warn(text));
+                }
             }
             for f in &o.system_files {
                 println!("{:<24} {:>10}", f.path.display(), bytes(f.bytes));

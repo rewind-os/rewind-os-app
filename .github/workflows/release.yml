@@ -229,7 +229,16 @@ jobs:
             echo "::error::The MINISIGN_SECRET_KEY secret is missing: releases are signed. See packaging/README.md."
             exit 1
           fi
-          sudo apt-get update -q && sudo apt-get install -y --no-install-recommends minisign
+          # minisign's own release, checked against its pinned SHA-256 (signed by its author with
+          # RWQf6LRCGA9i53mlYecO4IzT51TGPpvWucNSCh1CBM0QTaLn73Y7GFO3), so a release does not wait
+          # on Ubuntu's mirrors.
+          tools="$RUNNER_TEMP/minisign"
+          mkdir -p "$tools"
+          curl -fsSL --retry 5 -o "$tools/minisign.tar.gz" \
+            https://github.com/jedisct1/minisign/releases/download/0.11/minisign-0.11-linux.tar.gz
+          echo "f0a0954413df8531befed169e447a66da6868d79052ed7e892e50a4291af7ae0  $tools/minisign.tar.gz" | sha256sum -c -
+          tar -xzf "$tools/minisign.tar.gz" -C "$tools"
+          export PATH="$tools/minisign-linux/x86_64:$PATH"
           key="$RUNNER_TEMP/minisign.key"
           trap 'rm -f "$key"' EXIT
           (umask 077 && printf '%s\n' "$MINISIGN_SECRET_KEY" > "$key")

@@ -19,6 +19,7 @@ enum Action {
     RestoreClean,
     DriversClean,
     KernelsClean,
+    SnapsClean,
 }
 
 fn available(id: &str) -> bool {
@@ -36,6 +37,8 @@ pub struct State {
     drivers: Option<rewind_os_engine::drivers::Report>,
     /// The installed kernels, once checked.
     kernels: Option<rewind_os_engine::kernels::Report>,
+    /// The old Snap revisions, once checked.
+    snaps: Option<rewind_os_engine::snaps::Report>,
 }
 
 impl State {
@@ -57,6 +60,30 @@ impl State {
                     if let Some(message) = value["data"].as_str() {
                         shared.info(rewind_os_i18n::tr_text(message));
                     }
+                }
+                Some("snaps_removed") => {
+                    let data = &value["data"];
+                    let removed = data["removed"].as_array().map_or(0, Vec::len);
+                    shared.info(trf(
+                        "Removed {n} old revisions, {size}.",
+                        &[
+                            ("n", &count(removed as u64)),
+                            ("size", &bytes(data["bytes"].as_u64().unwrap_or(0))),
+                        ],
+                    ));
+                    // `failed` as pairs of id and why.
+                    let lines: Vec<String> = data["failed"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|pair| {
+                            let id = pair.get(0)?.as_str()?;
+                            let why = pair.get(1)?.as_str()?;
+                            Some(format!("{id}: {}", rewind_os_i18n::tr_text(why)))
+                        })
+                        .collect();
+                    self.output = (!lines.is_empty()).then(|| lines.join("\n"));
+                    self.job = Some(Job::start(&ctx, &shared.engine, Request::SnapsList));
                 }
                 _ => {}
             },
@@ -87,6 +114,24 @@ impl State {
                 self.job = Some(Job::start(&ctx, &shared.engine, Request::DriversList));
             }
             Some(Ok(Response::Kernels(report))) => self.kernels = Some(report),
+            Some(Ok(Response::Snaps(report))) => self.snaps = Some(report),
+            Some(Ok(Response::SnapsRemoved(done))) => {
+                shared.info(trf(
+                    "Removed {n} old revisions, {size}.",
+                    &[
+                        ("n", &count(done.removed.len() as u64)),
+                        ("size", &bytes(done.bytes)),
+                    ],
+                ));
+                self.output = (!done.failed.is_empty()).then(|| {
+                    done.failed
+                        .iter()
+                        .map(|(id, why)| format!("{id}: {}", rewind_os_i18n::tr_text(why)))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                });
+                self.job = Some(Job::start(&ctx, &shared.engine, Request::SnapsList));
+            }
             Some(Ok(Response::KernelsRemoved(done))) => {
                 shared.info(trf(
                     "Removed {n} old kernels, {size}.",
@@ -185,6 +230,13 @@ impl State {
                 card(ui, |ui| {
                     ui.set_width(ui.available_width());
                     self.kernels_card(ui, &ctx, shared);
+                });
+                ui.add_space(t.gap);
+            }
+            if available("snaps.list") {
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.snaps_card(ui, &ctx, shared);
                 });
                 ui.add_space(t.gap);
             }
@@ -297,6 +349,14 @@ impl State {
                     tr("Remove"),
                     Request::KernelsClean {
                         releases: Vec::new(),
+                    },
+                ),
+                Action::SnapsClean => (
+                    tr("Remove old Snap revisions?"),
+                    tr(SNAPS_QUESTION),
+                    tr("Remove"),
+                    Request::SnapsClean {
+                        revisions: Vec::new(),
                     },
                 ),
                 Action::HibernationOn => (
@@ -564,6 +624,65 @@ impl State {
     }
 }
 
+impl State {
+    /// Old Snap revisions: what they take, and removing them.
+    fn snaps_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared) {
+        let t = theme::current(ctx);
+        ui.label(
+            RichText::new(tr("Old Snap revisions"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(SNAPS_ABOUT)).color(t.text_muted));
+        let old = self.snaps.as_ref().map_or(0, |r| r.old.len());
+        if let Some(report) = &self.snaps {
+            ui.add_space(4.0);
+            if old == 0 {
+                ui.label(tr("No old revisions: Snap keeps only the ones in use."));
+            } else {
+                ui.label(
+                    RichText::new(trf(
+                        "{n} old revisions take {size}.",
+                        &[
+                            ("n", &count(old as u64)),
+                            ("size", &bytes(report.reclaimable())),
+                        ],
+                    ))
+                    .family(crate::theme::bold()),
+                );
+            }
+            for r in &report.old {
+                ui.label(
+                    RichText::new(format!("{}  ·  {}  {}", bytes(r.bytes), r.name, r.version))
+                        .small()
+                        .color(t.text_muted),
+                );
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.job.is_none(), egui::Button::new(tr("Check")))
+                .clicked()
+            {
+                self.job = Some(Job::start(ctx, &shared.engine, Request::SnapsList));
+            }
+            let label = if old > 0 {
+                trf("Remove {count} old ones", &[("count", &count(old as u64))])
+            } else {
+                tr("Remove old revisions").to_owned()
+            };
+            let button = widgets::primary_button(ui, &label, self.job.is_none() && old > 0);
+            if self.snaps.is_none() {
+                button.on_disabled_hover_text(tr("Check first how many there are."));
+            } else if button.clicked() {
+                self.confirm = Some(Action::SnapsClean);
+            }
+        });
+    }
+}
+
+const SNAPS_ABOUT: &str = "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.";
+const SNAPS_QUESTION: &str = "The old revisions are removed with snap, which asks for your password once. The revision each snap uses stays; going back to an old one will no longer be possible.";
 const KERNELS_ABOUT: &str = "Each kernel update installs the new kernel next to the old ones, in /boot and /lib/modules. The kernel running now and the newest always stay.";
 const KERNELS_QUESTION: &str = "The old kernels are removed with the package manager, which asks for your password. The running kernel and the newest stay, so the computer keeps starting. If removing them would take other packages along, Rewind OS stops.";
 

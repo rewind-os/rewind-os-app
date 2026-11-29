@@ -17,6 +17,8 @@ pub const ALLOWED: &[&str] = &[
     "disk.optimize",
     "maintenance.journal_usage",
     "maintenance.journal_vacuum",
+    // One password for every old revision, instead of one per `snap remove`.
+    "snaps.clean",
 ];
 
 /// English reason; translate with `rewind_os_i18n::tr`.

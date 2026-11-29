@@ -342,3 +342,35 @@ fn the_running_kernel_and_the_newest_are_never_removable() {
     assert!(!is_removable_kernel("6.8.0-31-generic", "", newest));
     assert!(!is_removable_kernel("6.8.0-31-generic", running, ""));
 }
+
+#[test]
+fn only_a_disabled_snap_revision_with_a_plain_name_and_number_is_removable() {
+    use rewind_os_engine::safety::is_removable_snap_revision;
+    assert!(is_removable_snap_revision("firefox", "4090", "disabled"));
+    assert!(is_removable_snap_revision(
+        "core22",
+        "1122",
+        "base,disabled"
+    ));
+    // The revision in use, or one whose notes only contain the word inside another.
+    for notes in ["-", "base", "", "not-disabled"] {
+        assert!(
+            !is_removable_snap_revision("firefox", "4090", notes),
+            "{notes}"
+        );
+    }
+    // Nothing that could reach `snap` as an option, or another snap's files.
+    for (name, revision) in [
+        ("-firefox", "4090"),
+        ("firefox", "--purge"),
+        ("firefox", "x1"),
+        ("", "4090"),
+        ("Fire fox", "4090"),
+        ("../core", "1"),
+    ] {
+        assert!(
+            !is_removable_snap_revision(name, revision, "disabled"),
+            "{name} {revision}"
+        );
+    }
+}

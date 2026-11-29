@@ -97,7 +97,8 @@ impl State {
                             Action::ReviewStartup
                             | Action::Lighten
                             | Action::VirtualDisks
-                            | Action::RestorePoints => tr("Review"),
+                            | Action::RestorePoints
+                            | Action::Maintenance => tr("Review"),
                         };
                         let button = if r.level == Level::Tip {
                             widgets::row_button(ui, label, true)
@@ -169,7 +170,9 @@ impl State {
                 Action::DiskHealth | Action::Battery => shared.goto = Some(Page::Disks),
                 Action::PowerPlan => shared.goto = Some(Page::Processes),
                 Action::VirtualDisks => shared.goto = Some(Page::VirtualDisks),
-                Action::RestorePoints => shared.goto = Some(Page::Maintenance),
+                Action::RestorePoints | Action::Maintenance => {
+                    shared.goto = Some(Page::Maintenance)
+                }
                 Action::DeviceManager => {
                     match shared
                         .engine

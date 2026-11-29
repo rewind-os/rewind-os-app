@@ -242,3 +242,29 @@ fn a_worn_battery_is_mentioned_once_with_the_most_worn() {
     // Nothing on the computer frees space or fixes it.
     assert!(two[0].saving.is_none());
 }
+
+#[test]
+fn what_updates_left_behind_is_named_only_when_it_takes_a_lot() {
+    let advice = |kernels, snaps, drivers, free_gb| {
+        rules(&Facts {
+            drives: vec![drive(500, free_gb)],
+            old_kernels: kernels,
+            old_snaps: snaps,
+            old_drivers: drivers,
+            ..Facts::default()
+        })
+        .into_iter()
+        .filter(|r| r.action == Action::Maintenance)
+        .collect::<Vec<_>>()
+    };
+    let small = Some((2, 100 * 1024 * 1024));
+    let large = Some((3, 2 * GB));
+    assert!(advice(small, small, small, 300).is_empty());
+    assert!(advice(Some((0, 2 * GB)), None, None, 300).is_empty());
+    let all = advice(large, large, large, 300);
+    assert_eq!(all.len(), 3);
+    assert!(all.iter().all(|r| r.saving == Some(2 * GB)));
+    let roomy = all.first().map(|r| r.level);
+    let tight = advice(large, None, None, 60).first().map(|r| r.level);
+    assert!(tight.is_some() && tight < roomy);
+}

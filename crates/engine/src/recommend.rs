@@ -60,6 +60,8 @@ pub enum Action {
     DeviceManager,
     /// Open the battery's health (on the health page).
     Battery,
+    /// Open the maintenance page (old kernels, Snap revisions, driver packages).
+    Maintenance,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -123,7 +125,15 @@ pub struct Facts {
     pub device_problems: Vec<(String, &'static str)>,
     /// Worn batteries: what each still holds, as a percent of what it was made to hold.
     pub worn_batteries: Vec<u8>,
+    /// What updates left behind and could go: old kernels, Snap revisions and driver
+    /// packages, each as how many and what they take.
+    pub old_kernels: Option<(usize, u64)>,
+    pub old_snaps: Option<(usize, u64)>,
+    pub old_drivers: Option<(usize, u64)>,
 }
+
+/// Below this, what updates left behind is not worth a line on Home.
+const OLD_VERSIONS_WORTH: u64 = 500 * MB;
 
 fn size(bytes: u64) -> String {
     crate::format::bytes(bytes)
@@ -422,6 +432,43 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    for (id, fact, title) in [
+        (
+            "old_kernels",
+            facts.old_kernels,
+            "{n} old kernels take {size}",
+        ),
+        (
+            "old_snaps",
+            facts.old_snaps,
+            "{n} old Snap revisions take {size}",
+        ),
+        (
+            "old_drivers",
+            facts.old_drivers,
+            "{n} old driver packages take {size}",
+        ),
+    ] {
+        if let Some((n, bytes)) = fact
+            && n > 0
+            && bytes >= OLD_VERSIONS_WORTH
+        {
+            out.push(Recommendation {
+                id,
+                level: if system_drive_tight {
+                    Level::Suggested
+                } else {
+                    Level::Tip
+                },
+                title,
+                detail: "Updates leave the previous versions behind. Removing them keeps the ones in use and the newest.",
+                args: vec![("n", n.to_string()), ("size", size(bytes))],
+                saving: Some(bytes),
+                action: Action::Maintenance,
+            });
+        }
+    }
+
     if facts.power_saving {
         out.push(Recommendation {
             id: "power_saving",
@@ -542,6 +589,24 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .and_then(|r| r.ok())
                 .map(|r| (restore::all_but_newest(&r.copies).len(), r.used()))
         });
+        let old_kernels = s.spawn(|| {
+            tool_available("kernels.list")
+                .then(|| crate::kernels::list(&crate::Task::new()))
+                .and_then(|r| r.ok())
+                .map(|r| (r.old().count(), r.reclaimable()))
+        });
+        let old_snaps = s.spawn(|| {
+            tool_available("snaps.list")
+                .then(|| crate::snaps::list(&crate::Task::new()))
+                .and_then(|r| r.ok())
+                .map(|r| (r.old.len(), r.reclaimable()))
+        });
+        let old_drivers = s.spawn(|| {
+            tool_available("drivers.list")
+                .then(|| crate::drivers::list(&crate::Task::new()))
+                .and_then(|r| r.ok())
+                .map(|r| (r.old.len(), r.reclaimable()))
+        });
         let worn_batteries = s.spawn(|| {
             tool_available("battery.health")
                 .then(crate::battery::report)
@@ -593,6 +658,9 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             restore_points: restore_points.join().unwrap_or_default(),
             device_problems: device_problems.join().unwrap_or_default(),
             worn_batteries: worn_batteries.join().unwrap_or_default(),
+            old_kernels: old_kernels.join().unwrap_or_default(),
+            old_snaps: old_snaps.join().unwrap_or_default(),
+            old_drivers: old_drivers.join().unwrap_or_default(),
         }
     });
     rules(&facts)

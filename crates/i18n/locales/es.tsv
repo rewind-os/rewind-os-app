@@ -1097,3 +1097,7 @@ Snap is not installed on this system.	Snap no está instalado en este sistema.
 This is not an old revision: it is the one in use, or it is gone.	No es una revisión antigua: es la que está en uso, o ya no existe.
 After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.	Tras cada actualización, Snap guarda las revisiones anteriores de cada snap para poder volver a ellas. La revisión que usa cada snap siempre se queda.
 The old revisions are removed with snap, which asks for your password once. The revision each snap uses stays; going back to an old one will no longer be possible.	Las revisiones antiguas se quitan con snap, que pide tu contraseña una vez. La revisión que usa cada snap se queda; ya no se podrá volver a una antigua.
+{n} old kernels take {size}	{n} kernels antiguos ocupan {size}
+{n} old Snap revisions take {size}	{n} revisiones antiguas de Snap ocupan {size}
+{n} old driver packages take {size}	{n} paquetes de drivers antiguos ocupan {size}
+Updates leave the previous versions behind. Removing them keeps the ones in use and the newest.	Las actualizaciones dejan atrás las versiones anteriores. Al quitarlas se quedan las que están en uso y las más nuevas.

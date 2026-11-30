@@ -291,3 +291,20 @@ fn a_drive_filling_up_soon_is_named_unless_it_is_already_almost_full() {
     let full = advice(20, Some(10));
     assert!(full.contains(&"drive_full") && !full.contains(&"drive_filling"));
 }
+
+#[test]
+fn docker_is_named_from_two_gigabytes_it_can_make_again() {
+    let advice = |docker| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            docker,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "docker")
+    };
+    assert!(advice(None).is_none());
+    assert!(advice(Some(GB)).is_none());
+    let found = advice(Some(3 * GB));
+    assert!(found.is_some_and(|r| r.saving == Some(3 * GB) && r.action == Action::Maintenance));
+}

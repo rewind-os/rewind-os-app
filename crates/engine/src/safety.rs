@@ -693,6 +693,17 @@ pub fn is_removable_snap_revision(name: &str, revision: &str, notes: &str) -> bo
             .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
 }
 
+/// Whether a Docker command may run: only pruning the build cache (all of it: it is made
+/// again by the next build) and pruning images without a name. Never containers, volumes,
+/// networks or `system prune`, and never every unused image (`image prune --all`), which can
+/// be images built here that nothing else can make again.
+pub fn is_allowed_docker_prune(args: &[&str]) -> bool {
+    matches!(
+        args,
+        ["builder", "prune", "--all", "--force"] | ["image", "prune", "--force"]
+    )
+}
+
 /// Whether `name` is the name Windows gives a driver package it added (`oem12.inf`): the only
 /// driver packages Rewind OS may remove, and the only text it passes to `pnputil`.
 pub fn is_oem_driver_name(name: &str) -> bool {

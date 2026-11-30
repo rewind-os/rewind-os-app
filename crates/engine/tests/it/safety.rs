@@ -374,3 +374,24 @@ fn only_a_disabled_snap_revision_with_a_plain_name_and_number_is_removable() {
         );
     }
 }
+
+#[test]
+fn docker_prunes_only_the_build_cache_and_nameless_images() {
+    use rewind_os_engine::safety::is_allowed_docker_prune;
+    assert!(is_allowed_docker_prune(&[
+        "builder", "prune", "--all", "--force"
+    ]));
+    assert!(is_allowed_docker_prune(&["image", "prune", "--force"]));
+    for args in [
+        &["system", "prune", "--force"][..],
+        &["system", "prune", "--all", "--volumes", "--force"],
+        &["volume", "prune", "--force"],
+        &["container", "prune", "--force"],
+        &["image", "prune", "--all", "--force"],
+        &["image", "prune", "--force", "--all"],
+        &["network", "prune", "--force"],
+        &["rmi", "--force", "ubuntu"],
+    ] {
+        assert!(!is_allowed_docker_prune(args), "{args:?}");
+    }
+}

@@ -99,7 +99,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Installed programs | ✓ | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |
 | Make Windows lighter | ✓ | — | — |
-| Maintenance | component store, hibernation, restore points, old driver packages, Docker | journal, old kernels (APT), old Snap revisions, Docker | Docker |
+| Maintenance | component store, hibernation, restore points, old driver packages, previous Windows installation, Docker | journal, old kernels (APT), old Snap revisions, Docker | Docker |
 
 A tool that is not available yet says so, in the app and in the CLI; it never pretends to work.
 

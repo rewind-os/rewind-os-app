@@ -42,6 +42,8 @@ pub struct State {
     snaps: Option<rewind_os_engine::snaps::Report>,
     /// What Docker keeps, once checked.
     docker: Option<rewind_os_engine::docker::Report>,
+    /// What the last Windows update left, once checked.
+    upgrade: Option<rewind_os_engine::upgrade::Report>,
 }
 
 impl State {
@@ -119,6 +121,7 @@ impl State {
             Some(Ok(Response::Kernels(report))) => self.kernels = Some(report),
             Some(Ok(Response::Snaps(report))) => self.snaps = Some(report),
             Some(Ok(Response::Docker(report))) => self.docker = Some(report),
+            Some(Ok(Response::Upgrade(report))) => self.upgrade = Some(report),
             Some(Ok(Response::DockerCleaned(done))) => {
                 shared.info(trf("Docker freed {size}.", &[("size", &bytes(done.bytes))]));
                 self.output = Some(done.output);
@@ -239,6 +242,13 @@ impl State {
                 card(ui, |ui| {
                     ui.set_width(ui.available_width());
                     self.kernels_card(ui, &ctx, shared);
+                });
+                ui.add_space(t.gap);
+            }
+            if available("upgrade.report") {
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.upgrade_card(ui, &ctx, shared);
                 });
                 ui.add_space(t.gap);
             }
@@ -763,6 +773,58 @@ impl State {
     }
 }
 
+impl State {
+    /// What the last Windows update left: measured here, removed by Windows' own cleanup.
+    fn upgrade_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared) {
+        let t = theme::current(ctx);
+        ui.label(
+            RichText::new(tr("Previous Windows installation"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(UPGRADE_ABOUT)).color(t.text_muted));
+        if let Some(report) = &self.upgrade {
+            ui.add_space(4.0);
+            if report.folders.is_empty() {
+                ui.label(tr("The last Windows update left nothing behind."));
+            } else {
+                let size = bytes(report.bytes());
+                let line = if report.partial() {
+                    trf("At least {size}", &[("size", &size)])
+                } else {
+                    size
+                };
+                ui.label(RichText::new(line).family(crate::theme::bold()));
+                for f in &report.folders {
+                    ui.label(
+                        RichText::new(format!("{}  ·  {}", bytes(f.bytes), f.path.display()))
+                            .small()
+                            .color(t.text_muted),
+                    );
+                }
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.job.is_none(), egui::Button::new(tr("Check")))
+                .clicked()
+            {
+                self.job = Some(Job::start(ctx, &shared.engine, Request::UpgradeReport));
+            }
+            if ui.button(tr("Open storage settings")).clicked() {
+                match shared
+                    .engine
+                    .run(Request::UpgradeSettings, &rewind_os_engine::Task::new())
+                {
+                    Ok(_) => {}
+                    Err(err) => shared.error(crate::widgets::error_text(&err)),
+                }
+            }
+        });
+    }
+}
+
+const UPGRADE_ABOUT: &str = "A Windows feature update keeps the previous installation (Windows.old) for ten days, to go back, and leaves its working folders. Windows removes them in Settings → System → Storage → Temporary files → Previous Windows installation(s); after that, going back is no longer possible.";
 const DOCKER_ABOUT: &str = "Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.";
 const DOCKER_QUESTION: &str = "Docker removes its build cache and the images without a name. The next build runs its steps again. Containers, volumes and tagged images stay.";
 const SNAPS_ABOUT: &str = "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.";

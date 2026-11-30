@@ -26,6 +26,8 @@ pub enum Action {
     SnapsClean,
     DockerReport,
     DockerClean,
+    UpgradeReport,
+    UpgradeSettings,
     ComponentStore,
     ComponentCleanup,
     RestoreList,
@@ -37,7 +39,7 @@ pub enum Action {
 }
 
 impl Action {
-    const ALL: [Action; 16] = [
+    const ALL: [Action; 18] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
@@ -46,6 +48,8 @@ impl Action {
         Action::SnapsClean,
         Action::DockerReport,
         Action::DockerClean,
+        Action::UpgradeReport,
+        Action::UpgradeSettings,
         Action::ComponentStore,
         Action::ComponentCleanup,
         Action::RestoreList,
@@ -70,6 +74,8 @@ impl Action {
             },
             Action::DockerReport => Request::DockerReport,
             Action::DockerClean => Request::DockerClean,
+            Action::UpgradeReport => Request::UpgradeReport,
+            Action::UpgradeSettings => Request::UpgradeSettings,
             Action::ComponentStore => Request::AnalyzeComponentStore,
             Action::ComponentCleanup => Request::ComponentCleanup,
             Action::RestoreList => Request::RestoreList,
@@ -90,6 +96,7 @@ impl Action {
             Action::KernelsList | Action::KernelsClean => tr("Old kernels"),
             Action::SnapsList | Action::SnapsClean => tr("Old Snap revisions"),
             Action::DockerReport | Action::DockerClean => tr("Docker"),
+            Action::UpgradeReport | Action::UpgradeSettings => tr("Previous Windows installation"),
             Action::ComponentStore | Action::ComponentCleanup => tr("Windows component store"),
             Action::RestoreList | Action::RestoreClean => tr("Restore points"),
             Action::DriversList | Action::DriversClean => tr("Old driver packages"),
@@ -107,6 +114,8 @@ impl Action {
             Action::SnapsClean => tr("Remove old revisions"),
             Action::DockerReport => tr("Check"),
             Action::DockerClean => tr("Remove what can be made again"),
+            Action::UpgradeReport => tr("Check"),
+            Action::UpgradeSettings => tr("Open storage settings"),
             Action::ComponentStore => tr("Measure real size"),
             Action::ComponentCleanup => tr("Remove old components"),
             Action::RestoreList => tr("Check"),
@@ -128,6 +137,9 @@ impl Action {
             ),
             Action::SnapsList | Action::SnapsClean => tr(
                 "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.",
+            ),
+            Action::UpgradeReport | Action::UpgradeSettings => tr(
+                "A Windows feature update keeps the previous installation (Windows.old) for ten days, to go back, and leaves its working folders. Windows removes them in Settings → System → Storage → Temporary files → Previous Windows installation(s); after that, going back is no longer possible.",
             ),
             Action::DockerReport | Action::DockerClean => tr(
                 "Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.",
@@ -213,6 +225,8 @@ impl Action {
             | Action::KernelsList
             | Action::SnapsList
             | Action::DockerReport
+            | Action::UpgradeReport
+            | Action::UpgradeSettings
             | Action::ComponentStore
             | Action::RestoreList
             | Action::DriversList => return None,
@@ -328,6 +342,26 @@ impl State {
             Ok(Response::Drivers(report)) => (driver_lines(&report), false),
             Ok(Response::Kernels(report)) => (kernel_lines(&report), false),
             Ok(Response::Snaps(report)) => (snap_lines(&report), false),
+            Ok(Response::Upgrade(report)) => {
+                let mut lines = Vec::new();
+                if report.folders.is_empty() {
+                    lines.push(tr("The last Windows update left nothing behind.").to_owned());
+                } else {
+                    let size = bytes(report.bytes());
+                    lines.push(if report.partial() {
+                        trf("At least {size}", &[("size", &size)])
+                    } else {
+                        size
+                    });
+                    lines.extend(
+                        report
+                            .folders
+                            .iter()
+                            .map(|f| format!("{:>10}  {}", bytes(f.bytes), f.path.display())),
+                    );
+                }
+                (lines, false)
+            }
             Ok(Response::Docker(r)) => (
                 vec![
                     trf(

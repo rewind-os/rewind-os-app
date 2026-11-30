@@ -137,6 +137,8 @@ pub struct Facts {
     pub old_drivers: Option<(usize, u64)>,
     /// What Docker could make again (its build cache and images without a name).
     pub docker: Option<u64>,
+    /// What the last Windows feature update left on the system drive.
+    pub upgrade_leftovers: Option<u64>,
 }
 
 /// Below this, what updates left behind is not worth a line on Home.
@@ -492,6 +494,22 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         }
     }
 
+    if let Some(bytes) = facts.upgrade_leftovers.filter(|b| *b >= GB) {
+        out.push(Recommendation {
+            id: "upgrade_leftovers",
+            level: if system_drive_tight {
+                Level::Suggested
+            } else {
+                Level::Tip
+            },
+            title: "The last Windows update left {size} behind",
+            detail: "The previous installation, kept to go back. Windows' own cleanup removes it; after that, going back is no longer possible.",
+            args: vec![("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::Maintenance,
+        });
+    }
+
     if let Some(bytes) = facts.docker.filter(|b| *b >= 2 * GB) {
         out.push(Recommendation {
             id: "docker",
@@ -646,6 +664,13 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .and_then(|r| r.ok())
                 .map(|r| (r.old.len(), r.reclaimable()))
         });
+        let upgrade_leftovers = s.spawn(|| {
+            tool_available("upgrade.report")
+                .then(|| crate::upgrade::report(&crate::Task::new()))
+                .and_then(|r| r.ok())
+                .map(|r| r.bytes())
+                .filter(|b| *b > 0)
+        });
         let docker = s.spawn(|| {
             crate::docker::installed()
                 .then(|| crate::docker::report(&crate::Task::new()))
@@ -712,6 +737,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             old_snaps: old_snaps.join().unwrap_or_default(),
             old_drivers: old_drivers.join().unwrap_or_default(),
             docker: docker.join().unwrap_or_default(),
+            upgrade_leftovers: upgrade_leftovers.join().unwrap_or_default(),
         }
     });
     rules(&facts)

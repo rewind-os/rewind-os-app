@@ -146,6 +146,9 @@ enum Command {
     /// Docker's build cache and images without a name.
     #[command(subcommand)]
     Docker(Docker),
+    /// What the last Windows feature update left (Windows.old and its working folders).
+    #[command(subcommand)]
+    Upgrade(Upgrade),
     /// Windows restore points and shadow copies (need administrator rights).
     #[command(subcommand)]
     Restore(Restore),
@@ -338,6 +341,14 @@ enum Kernels {
 }
 
 #[derive(Subcommand)]
+enum Upgrade {
+    /// Measure what the last update left on the system drive.
+    Report,
+    /// Open Windows' storage settings, where Temporary files removes it.
+    Settings,
+}
+
+#[derive(Subcommand)]
 enum Docker {
     /// What Docker keeps, and what can be made again.
     Report,
@@ -424,6 +435,9 @@ enum Maintenance {
     },
 }
 
+/// How the previous Windows installation goes away: Windows' own cleanup.
+const UPGRADE_HOW: &str = "Windows removes it in Settings → System → Storage → Temporary files → Previous Windows installation(s) (rewind-os-cli upgrade settings opens it). After that, going back to the previous version of Windows is no longer possible.";
+
 /// Commands, and maintenance commands, with the tool each needs: hidden from the help on a
 /// system without it (they still say so when run).
 const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
@@ -433,6 +447,7 @@ const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
     ("drivers", "drivers.list"),
     ("kernels", "kernels.list"),
     ("snaps", "snaps.list"),
+    ("upgrade", "upgrade.report"),
     ("restore", "restore.list"),
     ("power", "power.list"),
     ("boot", "boot.report"),
@@ -725,6 +740,8 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             confirm(yes)?;
             Request::KernelsClean { releases }
         }
+        Command::Upgrade(Upgrade::Report) => Request::UpgradeReport,
+        Command::Upgrade(Upgrade::Settings) => Request::UpgradeSettings,
         Command::Docker(Docker::Report) => Request::DockerReport,
         Command::Docker(Docker::Clean { yes }) => {
             confirm(yes)?;
@@ -1796,6 +1813,32 @@ fn print_human(response: &Response, top: usize) {
             );
             for (release, why) in &done.failed {
                 eprintln!("{}", paint::warn(format!("{release}: {}", tr_text(why))));
+            }
+        }
+        Response::Upgrade(report) => {
+            if report.folders.is_empty() {
+                println!(
+                    "{}",
+                    paint::good(tr("The last Windows update left nothing behind."))
+                );
+            }
+            for f in &report.folders {
+                println!(
+                    "{}  {}",
+                    paint::size(format!("{:>10}", bytes(f.bytes))),
+                    f.path.display()
+                );
+            }
+            if !report.folders.is_empty() {
+                if report.partial() {
+                    println!(
+                        "{}",
+                        paint::muted(tr(
+                            "Some files can only be read by administrators, so it takes at least this much."
+                        ))
+                    );
+                }
+                println!("\n{}", tr(UPGRADE_HOW));
             }
         }
         Response::Docker(r) => {

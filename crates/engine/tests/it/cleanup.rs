@@ -99,3 +99,54 @@ fn every_system_has_its_own_list_with_unique_ids() {
         assert_eq!(ids.len(), total, "duplicate category id");
     }
 }
+
+#[test]
+fn only_the_caches_of_older_ide_versions_go_and_the_newest_of_each_stays() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let places = places(root.path());
+    let jetbrains = root.path().join("home/.cache/JetBrains");
+    write(&jetbrains.join("PyCharm2023.1/caches/a.bin"), 5000)?;
+    write(&jetbrains.join("PyCharm2024.2/caches/b.bin"), 7000)?;
+    // 2024.10 is newer than 2024.9, although it sorts before it as text.
+    write(&jetbrains.join("IntelliJIdea2024.9/index/c.bin"), 3000)?;
+    write(&jetbrains.join("IntelliJIdea2024.10/index/d.bin"), 1000)?;
+    // One version only, or no version at all: never offered.
+    write(&jetbrains.join("Rider2024.3/caches/e.bin"), 2000)?;
+    write(&jetbrains.join("Toolbox/cache/f.bin"), 2000)?;
+
+    let reports = cleanup::analyze_in(cleanup::LINUX, &places, false, &Task::new());
+    let old = reports
+        .iter()
+        .find(|r| r.category.id == "developer.old_ide_versions")
+        .map(|r| r.bytes)
+        .unwrap_or_default();
+    assert!((8000..9000).contains(&old), "{old}");
+
+    let ids = vec!["developer.old_ide_versions".to_owned()];
+    cleanup::run_in(cleanup::LINUX, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert!(!jetbrains.join("PyCharm2023.1/caches/a.bin").exists());
+    assert!(!jetbrains.join("IntelliJIdea2024.9/index/c.bin").exists());
+    for kept in [
+        "PyCharm2024.2/caches/b.bin",
+        "IntelliJIdea2024.10/index/d.bin",
+        "Rider2024.3/caches/e.bin",
+        "Toolbox/cache/f.bin",
+    ] {
+        assert!(jetbrains.join(kept).exists(), "{kept}");
+    }
+    Ok(())
+}
+
+#[test]
+fn a_version_is_only_a_trailing_number_with_a_dot() {
+    use rewind_os_engine::cleanup::product_version;
+    assert_eq!(
+        product_version("PyCharmCE2024.1"),
+        Some(("PyCharmCE", vec![2024, 1]))
+    );
+    assert_eq!(product_version("Toolbox"), None);
+    assert_eq!(product_version("cache2"), None);
+    assert_eq!(product_version("2024.1"), None);
+    assert_eq!(product_version("Rider2024."), None);
+}

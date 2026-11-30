@@ -91,6 +91,10 @@ pub struct Category {
     /// Entries whose name starts with one of these are never touched.
     #[serde(skip)]
     skip_prefixes: &'static [&'static str],
+    /// Only entries named after an older version of a product another entry has a newer
+    /// version of (`PyCharm2023.1` next to `PyCharm2024.2`).
+    #[serde(skip)]
+    superseded_only: bool,
 }
 
 impl Category {
@@ -113,7 +117,14 @@ impl Category {
             source: Source::Patterns(patterns),
             extensions: &[],
             skip_prefixes: &[],
+            superseded_only: false,
         }
+    }
+
+    /// Only the folders of older versions: see [`superseded`].
+    const fn superseded_versions(mut self) -> Self {
+        self.superseded_only = true;
+        self
     }
 
     const fn skipping(mut self, prefixes: &'static [&'static str]) -> Self {
@@ -170,10 +181,12 @@ const RECYCLE_BIN: Category = Category {
     source: Source::RecycleBin,
     extensions: &[],
     skip_prefixes: &[],
+    superseded_only: false,
 };
 
 const BROWSER_NOTE: &str =
     "Downloaded copies of web pages and images. Close the browser first; files in use are skipped.";
+const OLD_IDES_NOTE: &str = "JetBrains IDEs (IntelliJ IDEA, PyCharm, Rider…) and Android Studio keep caches, indexes and logs for each version. Those of versions you updated from are no longer used; the newest of each stays, and settings and plugins are elsewhere.";
 const PACKAGES_NOTE: &str = "Downloaded packages kept by package managers such as npm, pip, Cargo and Gradle. They are downloaded again when a project needs them.";
 const ELECTRON_NOTE: &str =
     "Web caches of apps such as Discord, Slack, Teams and Spotify. Close them first.";
@@ -349,6 +362,18 @@ pub const WINDOWS: &[Category] = &[
     .group(Group::Developer)
     .risk(Risk::Moderate),
     Category::new(
+        "developer.old_ide_versions",
+        "Caches of older IDE versions",
+        OLD_IDES_NOTE,
+        &[
+            "{local_app_data}/JetBrains/*",
+            "{local_app_data}/Google/AndroidStudio*",
+        ],
+    )
+    .superseded_versions()
+    .group(Group::Developer)
+    .risk(Risk::Moderate),
+    Category::new(
         "personal.old_installers",
         "Old installers in Downloads",
         "Setup programs (.exe, .msi, .msix) in your Downloads folder that are more than 30 days old. They go to the recycle bin.",
@@ -480,6 +505,15 @@ pub const LINUX: &[Category] = &[
             "{home}/.gradle/caches/*",
         ],
     )
+    .group(Group::Developer)
+    .risk(Risk::Moderate),
+    Category::new(
+        "developer.old_ide_versions",
+        "Caches of older IDE versions",
+        OLD_IDES_NOTE,
+        &["{cache}/JetBrains/*", "{cache}/Google/AndroidStudio*"],
+    )
+    .superseded_versions()
     .group(Group::Developer)
     .risk(Risk::Moderate),
     Category::new(
@@ -665,7 +699,7 @@ impl Category {
             require_literal_separator: true,
             require_literal_leading_dot: false,
         };
-        patterns
+        let found = patterns
             .iter()
             .filter_map(|p| places.expand(p))
             .filter_map(|p| glob::glob_with(&p, options).ok())
@@ -682,8 +716,47 @@ impl Category {
                     .iter()
                     .any(|prefix| name.starts_with(prefix))
             })
-            .collect()
+            .collect::<Vec<_>>();
+        if self.superseded_only {
+            superseded(&found)
+        } else {
+            found
+        }
     }
+}
+
+/// A name and its version, when the name ends in one (`PyCharmCE2024.1` -> `PyCharmCE`,
+/// `[2024, 1]`). Versions have a dot; a name that only ends in digits has none.
+pub fn product_version(name: &str) -> Option<(&str, Vec<u64>)> {
+    let product = name.trim_end_matches(|c: char| c.is_ascii_digit() || c == '.');
+    let version = name.get(product.len()..)?;
+    if product.is_empty() || !version.contains('.') || version.starts_with('.') {
+        return None;
+    }
+    let numbers: Option<Vec<u64>> = version.split('.').map(|n| n.parse().ok()).collect();
+    Some((product, numbers?))
+}
+
+/// The paths named after an older version of a product that another path has a newer version
+/// of. The newest of each product, and anything without a version, are left out.
+pub fn superseded(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let named: Vec<(&PathBuf, String, Vec<u64>)> = paths
+        .iter()
+        .filter_map(|p| {
+            let name = p.file_name()?.to_str()?;
+            let (product, version) = product_version(name)?;
+            Some((p, product.to_lowercase(), version))
+        })
+        .collect();
+    named
+        .iter()
+        .filter(|(_, product, version)| {
+            named
+                .iter()
+                .any(|(_, other, newer)| other == product && newer > version)
+        })
+        .map(|(p, _, _)| (*p).clone())
+        .collect()
 }
 
 /// Measures every category of this computer.

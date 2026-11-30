@@ -1105,3 +1105,24 @@ Loses {size} of free space a week	Pierde {size} de espacio libre a la semana
 Full in about {weeks} weeks at {size} a week	Lleno en unas {weeks} semanas a {size} por semana
 At this pace, {drive} fills up in about {weeks} weeks	A este ritmo, {drive} se llena en unas {weeks} semanas
 Its free space has gone down steadily over the last weeks. See what grew.	Su espacio libre ha bajado de forma constante en las últimas semanas. Mira qué ha crecido.
+Docker	Docker
+Images	Imágenes
+Containers	Contenedores
+Build cache	Caché de compilación
+{size} can be made again: the build cache, and {n} images without a name.	{size} se pueden volver a generar: la caché de compilación y {n} imágenes sin nombre.
+Containers, volumes and tagged images are never removed.	Los contenedores, los volúmenes y las imágenes con etiqueta nunca se quitan.
+Docker freed {size}.	Docker liberó {size}.
+To give the space back to Windows, compact Docker's virtual disk: rewind-os-cli vdisks compact "Docker Desktop" --yes	Para devolver el espacio a Windows, compacta el disco virtual de Docker: rewind-os-cli vdisks compact "Docker Desktop" --yes
+Remove Docker's build cache and images without a name?	¿Quitar la caché de compilación de Docker y las imágenes sin nombre?
+Remove what can be made again	Quitar lo que se puede volver a generar
+Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.	Las compilaciones dejan una caché de cada paso, y cada recompilación deja la imagen anterior sin nombre. Docker las vuelve a generar cuando hacen falta. Los contenedores, los volúmenes y las imágenes con etiqueta nunca se quitan.
+Docker removes its build cache and the images without a name. The next build runs its steps again. Containers, volumes and tagged images stay.	Docker quita su caché de compilación y las imágenes sin nombre. La próxima compilación vuelve a ejecutar sus pasos. Los contenedores, los volúmenes y las imágenes con etiqueta se quedan.
+Docker keeps {size} it can make again	Docker guarda {size} que puede volver a generar
+Its build cache and the images left without a name by rebuilds. Containers, volumes and tagged images stay.	Su caché de compilación y las imágenes que las recompilaciones dejan sin nombre. Los contenedores, los volúmenes y las imágenes con etiqueta se quedan.
+Asking Docker what it keeps	Preguntando a Docker qué guarda
+Removing Docker's build cache	Quitando la caché de compilación de Docker
+Removing images without a name	Quitando imágenes sin nombre
+Docker is not installed.	Docker no está instalado.
+Docker is not running. Start it to see what it keeps.	Docker no está en marcha. Ábrelo para ver qué guarda.
+This account may not use Docker. Add it to the docker group, or use sudo.	Esta cuenta no puede usar Docker. Añádela al grupo docker o usa sudo.
+Rewind OS only removes Docker's build cache and images without a name.	Rewind OS solo quita la caché de compilación de Docker y las imágenes sin nombre.

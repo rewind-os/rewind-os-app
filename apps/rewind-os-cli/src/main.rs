@@ -143,6 +143,9 @@ enum Command {
     /// Old revisions Snap keeps of each snap (Linux).
     #[command(subcommand)]
     Snaps(Snaps),
+    /// Docker's build cache and images without a name.
+    #[command(subcommand)]
+    Docker(Docker),
     /// Windows restore points and shadow copies (need administrator rights).
     #[command(subcommand)]
     Restore(Restore),
@@ -329,6 +332,18 @@ enum Kernels {
     Clean {
         /// Only these releases (`6.8.0-45-generic`), as `kernels list` names them.
         releases: Vec<String>,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum Docker {
+    /// What Docker keeps, and what can be made again.
+    Report,
+    /// Remove the build cache and images without a name (containers, volumes and tagged
+    /// images stay).
+    Clean {
         #[arg(long)]
         yes: bool,
     },
@@ -709,6 +724,11 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         Command::Kernels(Kernels::Clean { releases, yes }) => {
             confirm(yes)?;
             Request::KernelsClean { releases }
+        }
+        Command::Docker(Docker::Report) => Request::DockerReport,
+        Command::Docker(Docker::Clean { yes }) => {
+            confirm(yes)?;
+            Request::DockerClean
         }
         Command::Snaps(Snaps::List) => Request::SnapsList,
         Command::Snaps(Snaps::Clean { revisions, yes }) => {
@@ -1776,6 +1796,50 @@ fn print_human(response: &Response, top: usize) {
             );
             for (release, why) in &done.failed {
                 eprintln!("{}", paint::warn(format!("{release}: {}", tr_text(why))));
+            }
+        }
+        Response::Docker(r) => {
+            for (what, size) in [
+                (tr("Images"), r.images),
+                (tr("Containers"), r.containers),
+                (tr("Volumes"), r.volumes),
+                (tr("Build cache"), r.build_cache),
+            ] {
+                println!(
+                    "{:<14} {}",
+                    what,
+                    paint::size(format!("{:>10}", bytes(size)))
+                );
+            }
+            println!(
+                "\n{}",
+                paint::heading(trf(
+                    "{size} can be made again: the build cache, and {n} images without a name.",
+                    &[
+                        ("size", &bytes(r.reclaimable())),
+                        ("n", &count(r.dangling_images as u64))
+                    ],
+                ))
+            );
+            println!(
+                "{}",
+                paint::muted(tr(
+                    "Containers, volumes and tagged images are never removed."
+                ))
+            );
+        }
+        Response::DockerCleaned(done) => {
+            println!(
+                "{}",
+                trf("Docker freed {size}.", &[("size", &bytes(done.bytes))])
+            );
+            if rewind_os_engine::Os::current() == rewind_os_engine::Os::Windows {
+                println!(
+                    "{}",
+                    paint::muted(tr(
+                        "To give the space back to Windows, compact Docker's virtual disk: rewind-os-cli vdisks compact \"Docker Desktop\" --yes"
+                    ))
+                );
             }
         }
         Response::Snaps(report) => {

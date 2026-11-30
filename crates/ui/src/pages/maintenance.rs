@@ -20,6 +20,7 @@ enum Action {
     DriversClean,
     KernelsClean,
     SnapsClean,
+    DockerClean,
 }
 
 fn available(id: &str) -> bool {
@@ -39,6 +40,8 @@ pub struct State {
     kernels: Option<rewind_os_engine::kernels::Report>,
     /// The old Snap revisions, once checked.
     snaps: Option<rewind_os_engine::snaps::Report>,
+    /// What Docker keeps, once checked.
+    docker: Option<rewind_os_engine::docker::Report>,
 }
 
 impl State {
@@ -115,6 +118,12 @@ impl State {
             }
             Some(Ok(Response::Kernels(report))) => self.kernels = Some(report),
             Some(Ok(Response::Snaps(report))) => self.snaps = Some(report),
+            Some(Ok(Response::Docker(report))) => self.docker = Some(report),
+            Some(Ok(Response::DockerCleaned(done))) => {
+                shared.info(trf("Docker freed {size}.", &[("size", &bytes(done.bytes))]));
+                self.output = Some(done.output);
+                self.job = Some(Job::start(&ctx, &shared.engine, Request::DockerReport));
+            }
             Some(Ok(Response::SnapsRemoved(done))) => {
                 shared.info(trf(
                     "Removed {n} old revisions, {size}.",
@@ -230,6 +239,13 @@ impl State {
                 card(ui, |ui| {
                     ui.set_width(ui.available_width());
                     self.kernels_card(ui, &ctx, shared);
+                });
+                ui.add_space(t.gap);
+            }
+            if rewind_os_engine::docker::installed() {
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.docker_card(ui, &ctx, shared);
                 });
                 ui.add_space(t.gap);
             }
@@ -350,6 +366,12 @@ impl State {
                     Request::KernelsClean {
                         releases: Vec::new(),
                     },
+                ),
+                Action::DockerClean => (
+                    tr("Remove Docker's build cache and images without a name?"),
+                    tr(DOCKER_QUESTION),
+                    tr("Remove"),
+                    Request::DockerClean,
                 ),
                 Action::SnapsClean => (
                     tr("Remove old Snap revisions?"),
@@ -681,6 +703,68 @@ impl State {
     }
 }
 
+impl State {
+    /// Docker: what it keeps, what can be made again, and removing that.
+    fn docker_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared) {
+        let t = theme::current(ctx);
+        ui.label(
+            RichText::new(tr("Docker"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(DOCKER_ABOUT)).color(t.text_muted));
+        let reclaimable = self.docker.as_ref().map_or(0, |r| r.reclaimable());
+        if let Some(r) = &self.docker {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(trf(
+                    "{size} can be made again: the build cache, and {n} images without a name.",
+                    &[
+                        ("size", &bytes(reclaimable)),
+                        ("n", &count(r.dangling_images as u64)),
+                    ],
+                ))
+                .family(crate::theme::bold()),
+            );
+            ui.label(
+                RichText::new(format!(
+                    "{} {}  ·  {} {}  ·  {} {}  ·  {} {}",
+                    tr("Images"),
+                    bytes(r.images),
+                    tr("Containers"),
+                    bytes(r.containers),
+                    tr("Volumes"),
+                    bytes(r.volumes),
+                    tr("Build cache"),
+                    bytes(r.build_cache),
+                ))
+                .small()
+                .color(t.text_muted),
+            );
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.job.is_none(), egui::Button::new(tr("Check")))
+                .clicked()
+            {
+                self.job = Some(Job::start(ctx, &shared.engine, Request::DockerReport));
+            }
+            let button = widgets::primary_button(
+                ui,
+                tr("Remove what can be made again"),
+                self.job.is_none() && reclaimable > 0,
+            );
+            if self.docker.is_none() {
+                button.on_disabled_hover_text(tr("Check first how many there are."));
+            } else if button.clicked() {
+                self.confirm = Some(Action::DockerClean);
+            }
+        });
+    }
+}
+
+const DOCKER_ABOUT: &str = "Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.";
+const DOCKER_QUESTION: &str = "Docker removes its build cache and the images without a name. The next build runs its steps again. Containers, volumes and tagged images stay.";
 const SNAPS_ABOUT: &str = "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.";
 const SNAPS_QUESTION: &str = "The old revisions are removed with snap, which asks for your password once. The revision each snap uses stays; going back to an old one will no longer be possible.";
 const KERNELS_ABOUT: &str = "Each kernel update installs the new kernel next to the old ones, in /boot and /lib/modules. The kernel running now and the newest always stay.";

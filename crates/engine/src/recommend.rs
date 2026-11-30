@@ -135,6 +135,8 @@ pub struct Facts {
     pub old_kernels: Option<(usize, u64)>,
     pub old_snaps: Option<(usize, u64)>,
     pub old_drivers: Option<(usize, u64)>,
+    /// What Docker could make again (its build cache and images without a name).
+    pub docker: Option<u64>,
 }
 
 /// Below this, what updates left behind is not worth a line on Home.
@@ -490,6 +492,22 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         }
     }
 
+    if let Some(bytes) = facts.docker.filter(|b| *b >= 2 * GB) {
+        out.push(Recommendation {
+            id: "docker",
+            level: if system_drive_tight {
+                Level::Suggested
+            } else {
+                Level::Tip
+            },
+            title: "Docker keeps {size} it can make again",
+            detail: "Its build cache and the images left without a name by rebuilds. Containers, volumes and tagged images stay.",
+            args: vec![("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::Maintenance,
+        });
+    }
+
     if facts.power_saving {
         out.push(Recommendation {
             id: "power_saving",
@@ -628,6 +646,12 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .and_then(|r| r.ok())
                 .map(|r| (r.old.len(), r.reclaimable()))
         });
+        let docker = s.spawn(|| {
+            crate::docker::installed()
+                .then(|| crate::docker::report(&crate::Task::new()))
+                .and_then(|r| r.ok())
+                .map(|r| r.reclaimable())
+        });
         let worn_batteries = s.spawn(|| {
             tool_available("battery.health")
                 .then(crate::battery::report)
@@ -687,6 +711,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             old_kernels: old_kernels.join().unwrap_or_default(),
             old_snaps: old_snaps.join().unwrap_or_default(),
             old_drivers: old_drivers.join().unwrap_or_default(),
+            docker: docker.join().unwrap_or_default(),
         }
     });
     rules(&facts)

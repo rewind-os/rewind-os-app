@@ -7,6 +7,7 @@ pub mod battery;
 pub mod boot;
 pub mod cleanup;
 pub mod disks;
+pub mod docker;
 pub mod drivers;
 pub mod duplicates;
 pub mod elevated;
@@ -388,6 +389,15 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(LINUX),
     ToolSpec::new(
+        "docker.report",
+        "What Docker keeps (images, containers, volumes, build cache) and what can be made again",
+    ),
+    ToolSpec::new(
+        "docker.clean",
+        "Remove Docker's build cache and images without a name; containers, volumes and tagged images stay",
+    )
+    .changes(),
+    ToolSpec::new(
         "snaps.list",
         "List the old revisions Snap keeps of each snap, and the space they take",
     )
@@ -602,6 +612,10 @@ pub enum Request {
         #[serde(default)]
         releases: Vec<String>,
     },
+    #[serde(rename = "docker.report")]
+    DockerReport,
+    #[serde(rename = "docker.clean")]
+    DockerClean,
     #[serde(rename = "snaps.list")]
     SnapsList,
     /// Revisions (`firefox@4090`) as `snaps.list` gave them; empty means every old one.
@@ -648,6 +662,8 @@ pub enum Response {
     ScheduledRun(schedule::Run),
     Kernels(kernels::Report),
     KernelsRemoved(kernels::Removed),
+    Docker(docker::Report),
+    DockerCleaned(docker::Cleaned),
     Snaps(snaps::Report),
     SnapsRemoved(snaps::Removed),
     RestorePoints(restore::Report),
@@ -841,6 +857,8 @@ impl Engine {
             }
             Request::ScheduleRun => schedule::run(task).map(Response::ScheduledRun),
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
+            Request::DockerReport => docker::report(task).map(Response::Docker),
+            Request::DockerClean => docker::clean(task).map(Response::DockerCleaned),
             Request::SnapsList => snaps::list(task).map(Response::Snaps),
             Request::SnapsClean { revisions } => {
                 snaps::remove(&revisions, task).map(Response::SnapsRemoved)
@@ -918,6 +936,8 @@ impl Request {
             Request::ScheduleRun => "schedule.run",
             Request::KernelsList => "kernels.list",
             Request::KernelsClean { .. } => "kernels.clean",
+            Request::DockerReport => "docker.report",
+            Request::DockerClean => "docker.clean",
             Request::SnapsList => "snaps.list",
             Request::SnapsClean { .. } => "snaps.clean",
             Request::RestoreList => "restore.list",

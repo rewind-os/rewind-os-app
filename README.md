@@ -99,7 +99,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Installed programs | ✓ | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |
 | Make Windows lighter | ✓ | — | — |
-| Maintenance | component store, hibernation, restore points, old driver packages | journal, old kernels (APT), old Snap revisions | — |
+| Maintenance | component store, hibernation, restore points, old driver packages, Docker | journal, old kernels (APT), old Snap revisions, Docker | Docker |
 
 A tool that is not available yet says so, in the app and in the CLI; it never pretends to work.
 
@@ -188,6 +188,7 @@ rewind-os-cli schedule on --yes              # clean the safe caches every week
 rewind-os-cli battery                        # how much charge the battery still holds
 rewind-os-cli kernels list                   # Linux (APT): old kernels; the running one and the newest stay
 rewind-os-cli snaps list                     # Linux: old Snap revisions; the one each snap uses stays
+rewind-os-cli docker report                  # Docker's build cache and images without a name
 rewind-os-cli startup list
 rewind-os-cli recommend
 rewind-os-cli tweaks list

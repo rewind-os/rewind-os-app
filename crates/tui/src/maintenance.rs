@@ -24,6 +24,8 @@ pub enum Action {
     KernelsClean,
     SnapsList,
     SnapsClean,
+    DockerReport,
+    DockerClean,
     ComponentStore,
     ComponentCleanup,
     RestoreList,
@@ -35,13 +37,15 @@ pub enum Action {
 }
 
 impl Action {
-    const ALL: [Action; 14] = [
+    const ALL: [Action; 16] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
         Action::KernelsClean,
         Action::SnapsList,
         Action::SnapsClean,
+        Action::DockerReport,
+        Action::DockerClean,
         Action::ComponentStore,
         Action::ComponentCleanup,
         Action::RestoreList,
@@ -64,6 +68,8 @@ impl Action {
             Action::SnapsClean => Request::SnapsClean {
                 revisions: Vec::new(),
             },
+            Action::DockerReport => Request::DockerReport,
+            Action::DockerClean => Request::DockerClean,
             Action::ComponentStore => Request::AnalyzeComponentStore,
             Action::ComponentCleanup => Request::ComponentCleanup,
             Action::RestoreList => Request::RestoreList,
@@ -83,6 +89,7 @@ impl Action {
             Action::JournalUsage | Action::JournalVacuum => tr("System journal"),
             Action::KernelsList | Action::KernelsClean => tr("Old kernels"),
             Action::SnapsList | Action::SnapsClean => tr("Old Snap revisions"),
+            Action::DockerReport | Action::DockerClean => tr("Docker"),
             Action::ComponentStore | Action::ComponentCleanup => tr("Windows component store"),
             Action::RestoreList | Action::RestoreClean => tr("Restore points"),
             Action::DriversList | Action::DriversClean => tr("Old driver packages"),
@@ -98,6 +105,8 @@ impl Action {
             Action::KernelsClean => tr("Remove old kernels"),
             Action::SnapsList => tr("Check"),
             Action::SnapsClean => tr("Remove old revisions"),
+            Action::DockerReport => tr("Check"),
+            Action::DockerClean => tr("Remove what can be made again"),
             Action::ComponentStore => tr("Measure real size"),
             Action::ComponentCleanup => tr("Remove old components"),
             Action::RestoreList => tr("Check"),
@@ -119,6 +128,9 @@ impl Action {
             ),
             Action::SnapsList | Action::SnapsClean => tr(
                 "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.",
+            ),
+            Action::DockerReport | Action::DockerClean => tr(
+                "Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.",
             ),
             Action::ComponentStore | Action::ComponentCleanup => tr(
                 "The WinSxS folder looks huge in a disk scan because most of its files are shared with Windows itself. This measures its real size and removes old versions of updated components.",
@@ -169,6 +181,13 @@ impl Action {
                 ),
                 tr("Remove"),
             ),
+            Action::DockerClean => (
+                tr("Remove Docker's build cache and images without a name?"),
+                tr(
+                    "Docker removes its build cache and the images without a name. The next build runs its steps again. Containers, volumes and tagged images stay.",
+                ),
+                tr("Remove"),
+            ),
             Action::SnapsClean => (
                 tr("Remove old Snap revisions?"),
                 tr(
@@ -193,6 +212,7 @@ impl Action {
             Action::JournalUsage
             | Action::KernelsList
             | Action::SnapsList
+            | Action::DockerReport
             | Action::ComponentStore
             | Action::RestoreList
             | Action::DriversList => return None,
@@ -200,6 +220,11 @@ impl Action {
     }
 
     fn available(self) -> bool {
+        if matches!(self, Action::DockerReport | Action::DockerClean)
+            && !rewind_os_engine::docker::installed()
+        {
+            return false;
+        }
         rewind_os_engine::tool(self.request().id()).is_some_and(|t| t.available())
     }
 
@@ -303,6 +328,34 @@ impl State {
             Ok(Response::Drivers(report)) => (driver_lines(&report), false),
             Ok(Response::Kernels(report)) => (kernel_lines(&report), false),
             Ok(Response::Snaps(report)) => (snap_lines(&report), false),
+            Ok(Response::Docker(r)) => (
+                vec![
+                    trf(
+                        "{size} can be made again: the build cache, and {n} images without a name.",
+                        &[
+                            ("size", &bytes(r.reclaimable())),
+                            ("n", &count(r.dangling_images as u64)),
+                        ],
+                    ),
+                    format!(
+                        "{} {} · {} {} · {} {} · {} {}",
+                        tr("Images"),
+                        bytes(r.images),
+                        tr("Containers"),
+                        bytes(r.containers),
+                        tr("Volumes"),
+                        bytes(r.volumes),
+                        tr("Build cache"),
+                        bytes(r.build_cache)
+                    ),
+                ],
+                false,
+            ),
+            Ok(Response::DockerCleaned(done)) => {
+                let mut lines = vec![trf("Docker freed {size}.", &[("size", &bytes(done.bytes))])];
+                lines.extend(done.output.lines().map(str::to_owned));
+                (lines, false)
+            }
             Ok(Response::SnapsRemoved(done)) => removed_lines(
                 done.removed.len(),
                 done.bytes,

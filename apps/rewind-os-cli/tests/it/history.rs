@@ -1,7 +1,8 @@
-//! The activity record on Linux, against a made-up home: a cleanup is kept with what it freed,
-//! and a request run by the administrator helper is left to the app that asked for it.
+//! The activity record against a made-up home: a cleanup is kept with what it freed (Linux),
+//! a request run by the administrator helper is left to the app that asked for it, and what
+//! went to the recycle bin is put back (Linux and Windows).
 
-#![cfg(target_os = "linux")]
+#![cfg(any(target_os = "linux", windows))]
 
 use std::error::Error;
 use std::path::Path;
@@ -13,6 +14,8 @@ fn cli(home: &Path, args: &[&str]) -> Result<Output> {
     Ok(Command::new(env!("CARGO_BIN_EXE_rewind-os-cli"))
         .args(args)
         .env("HOME", home)
+        // Windows keeps the record in LOCALAPPDATA.
+        .env("LOCALAPPDATA", home.join("AppData/Local"))
         .env("NO_COLOR", "1")
         .env_remove("XDG_CACHE_HOME")
         .env_remove("XDG_DATA_HOME")
@@ -24,6 +27,7 @@ fn history(home: &Path) -> Result<String> {
     Ok(String::from_utf8(cli(home, &["history"])?.stdout)?)
 }
 
+#[cfg(target_os = "linux")]
 #[test]
 fn a_cleanup_is_kept_with_what_it_freed_and_the_helper_keeps_nothing() -> Result {
     let root = tempfile::tempdir()?;

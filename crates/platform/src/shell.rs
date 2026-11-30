@@ -175,14 +175,22 @@ pub struct Restored {
     pub occupied: Vec<PathBuf>,
 }
 
-/// Whether two paths name the same place (without case on Windows).
+/// Whether two paths name the same place: as written, or once their folders are resolved
+/// (Windows may write one with short names, `RUNNER~1`), without case on Windows.
 fn same_place(a: &Path, b: &Path) -> bool {
-    if cfg!(windows) {
-        let norm = |p: &Path| p.to_string_lossy().replace('/', "\\").to_lowercase();
-        norm(a) == norm(b)
-    } else {
-        a == b
+    let text = |p: &Path| {
+        let t = p.to_string_lossy().replace('/', "\\");
+        let t = t.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(t);
+        if cfg!(windows) { t.to_lowercase() } else { t }
+    };
+    if text(a) == text(b) {
+        return true;
     }
+    let resolved = |p: &Path| {
+        let parent = std::fs::canonicalize(p.parent()?).ok()?;
+        Some(text(&parent.join(p.file_name()?)))
+    };
+    matches!((resolved(a), resolved(b)), (Some(x), Some(y)) if x == y)
 }
 
 /// Puts `paths` back where they were, from the recycle bin: for each, the newest item there

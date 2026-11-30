@@ -308,3 +308,19 @@ fn docker_is_named_from_two_gigabytes_it_can_make_again() {
     let found = advice(Some(3 * GB));
     assert!(found.is_some_and(|r| r.saving == Some(3 * GB) && r.action == Action::Maintenance));
 }
+
+#[test]
+fn what_a_windows_update_left_is_named_from_a_gigabyte() {
+    let advice = |upgrade_leftovers| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            upgrade_leftovers,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "upgrade_leftovers")
+    };
+    assert!(advice(None).is_none());
+    assert!(advice(Some(GB / 2)).is_none());
+    assert!(advice(Some(20 * GB)).is_some_and(|r| r.action == Action::Maintenance));
+}

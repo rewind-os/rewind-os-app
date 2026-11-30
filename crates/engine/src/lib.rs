@@ -37,6 +37,7 @@ pub mod system;
 pub mod task;
 pub mod tweaks;
 pub mod update;
+pub mod upgrade;
 pub mod vdisks;
 mod walk;
 
@@ -389,6 +390,16 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(LINUX),
     ToolSpec::new(
+        "upgrade.report",
+        "Measure what the last Windows feature update left on the system drive (Windows.old and its working folders)",
+    )
+    .only(WINDOWS),
+    ToolSpec::new(
+        "upgrade.settings",
+        "Open Windows' storage settings, where Temporary files removes the previous installation",
+    )
+    .only(WINDOWS),
+    ToolSpec::new(
         "docker.report",
         "What Docker keeps (images, containers, volumes, build cache) and what can be made again",
     ),
@@ -612,6 +623,10 @@ pub enum Request {
         #[serde(default)]
         releases: Vec<String>,
     },
+    #[serde(rename = "upgrade.report")]
+    UpgradeReport,
+    #[serde(rename = "upgrade.settings")]
+    UpgradeSettings,
     #[serde(rename = "docker.report")]
     DockerReport,
     #[serde(rename = "docker.clean")]
@@ -662,6 +677,7 @@ pub enum Response {
     ScheduledRun(schedule::Run),
     Kernels(kernels::Report),
     KernelsRemoved(kernels::Removed),
+    Upgrade(upgrade::Report),
     Docker(docker::Report),
     DockerCleaned(docker::Cleaned),
     Snaps(snaps::Report),
@@ -857,6 +873,11 @@ impl Engine {
             }
             Request::ScheduleRun => schedule::run(task).map(Response::ScheduledRun),
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
+            Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
+            Request::UpgradeSettings => {
+                upgrade::open_settings()?;
+                Ok(Response::Done("Opened the storage settings"))
+            }
             Request::DockerReport => docker::report(task).map(Response::Docker),
             Request::DockerClean => docker::clean(task).map(Response::DockerCleaned),
             Request::SnapsList => snaps::list(task).map(Response::Snaps),
@@ -936,6 +957,8 @@ impl Request {
             Request::ScheduleRun => "schedule.run",
             Request::KernelsList => "kernels.list",
             Request::KernelsClean { .. } => "kernels.clean",
+            Request::UpgradeReport => "upgrade.report",
+            Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",
             Request::DockerClean => "docker.clean",
             Request::SnapsList => "snaps.list",

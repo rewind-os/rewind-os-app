@@ -395,3 +395,21 @@ fn docker_prunes_only_the_build_cache_and_nameless_images() {
         assert!(!is_allowed_docker_prune(args), "{args:?}");
     }
 }
+
+#[test]
+fn only_the_update_folders_themselves_are_measured_never_a_link() -> std::io::Result<()> {
+    use rewind_os_engine::upgrade::present;
+    let root = tempfile::tempdir()?;
+    std::fs::create_dir(root.path().join("Windows.old"))?;
+    std::fs::create_dir(root.path().join("Windows"))?;
+    std::fs::write(root.path().join("$Windows.~BT"), b"a file, not the folder")?;
+    let found = present(root.path());
+    assert_eq!(found, [root.path().join("Windows.old")]);
+    #[cfg(unix)]
+    {
+        let elsewhere = tempfile::tempdir()?;
+        std::os::unix::fs::symlink(elsewhere.path(), root.path().join("$Windows.~WS"))?;
+        assert_eq!(present(root.path()).len(), 1, "a link is never followed");
+    }
+    Ok(())
+}

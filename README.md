@@ -21,7 +21,8 @@ large forgotten files and programs that start with the system for no reason.
   button that does it; drives (SSD/HDD), memory, and Windows' own large files (`hiberfil.sys`,
   `pagefile.sys`). After a couple of weeks of use, each drive shows how fast it fills up and,
   when it would be full within two months, Home says so (one figure a day per drive, free and
-  total space only, stays on this computer in the app's data folder).
+  total space only, stays on this computer in the app's data folder). At the bottom, what Rewind OS did and what it freed so far
+  (`rewind-os-cli history`; only the action, its date and the space, also in the data folder).
 - **Disk analyzer**: scans a drive or folder in parallel; folder list, treemap, largest files and
   size per file type. Run as administrator on Windows, it reads an NTFS drive's master file table
   in one pass, in seconds. "What changed" names the folders that grew or shrank most since the

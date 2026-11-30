@@ -118,3 +118,9 @@ Places that keep gigabytes no category reaches yet.
 - [x] R5.5 Free space over time: each drive's free space recorded when the app runs, a trend on Home and when the drive would fill up at that pace
 - [x] R5.6 Docker, on every system: its build cache and images without a name (what it makes again), removed after a confirmation with Docker's own commands; containers, volumes and tagged images never; Home names it from 2 GB
 - [x] R5.7 Windows: what the last feature update left (`Windows.old`, `$Windows.~BT`, `$Windows.~WS`, `$WinREAgent`), measured and named on Home from 1 GB; Windows' own cleanup removes it (Settings → Storage → Temporary files), which the app opens
+
+## R6 — Trust
+
+What Rewind OS did, and what it keeps, in plain sight.
+
+- [x] R6.1 Activity record: every change that finished (from the app, the CLI, the terminal interface or a scheduled run) kept with when, what and the space it freed; shown on Home with what was freed so far, and with `rewind-os-cli history`

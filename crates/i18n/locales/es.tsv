@@ -1137,3 +1137,30 @@ A Windows feature update keeps the previous installation (Windows.old) for ten d
 Windows removes it in Settings → System → Storage → Temporary files → Previous Windows installation(s) (rewind-os-cli upgrade settings opens it). After that, going back to the previous version of Windows is no longer possible.	Windows la quita en Configuración → Sistema → Almacenamiento → Archivos temporales → Instalaciones anteriores de Windows (rewind-os-cli upgrade settings lo abre). Después ya no se puede volver a la versión anterior de Windows.
 The last Windows update left {size} behind	La última actualización de Windows dejó {size} atrás
 The previous installation, kept to go back. Windows' own cleanup removes it; after that, going back is no longer possible.	La instalación anterior, guardada para poder volver. La limpieza de Windows la quita; después ya no se puede volver.
+What Rewind OS did	Lo que hizo Rewind OS
+{size} freed so far	{size} liberados hasta ahora
+Rewind OS has not changed anything on this computer yet.	Rewind OS aún no ha cambiado nada en este equipo.
+Cleaned junk files	Limpió archivos basura
+Scheduled cleanup	Limpieza programada
+Changed the scheduled cleanup	Cambió la limpieza programada
+Moved files to the recycle bin	Movió archivos a la papelera
+Emptied the recycle bin	Vació la papelera
+Removed build folders	Quitó carpetas de compilación
+Uninstalled a program	Desinstaló un programa
+Removed preinstalled apps	Quitó apps preinstaladas
+Changed a startup program	Cambió un programa de inicio
+Changed a Windows setting	Cambió un ajuste de Windows
+Closed a program	Cerró un programa
+Changed the power plan	Cambió el plan de energía
+Optimized the drives	Optimizó los discos
+Compacted a virtual disk	Compactó un disco virtual
+Removed old driver packages	Quitó paquetes de drivers antiguos
+Removed old kernels	Quitó kernels antiguos
+Removed old Snap revisions	Quitó revisiones antiguas de Snap
+Removed Docker's build cache	Quitó la caché de compilación de Docker
+Deleted old restore points	Eliminó puntos de restauración antiguos
+Cleaned the component store	Limpió el almacén de componentes
+Changed hibernation	Cambió la hibernación
+Trimmed the system journal	Recortó el registro del sistema
+Installed an update	Instaló una actualización
+Changed the system	Cambió el sistema

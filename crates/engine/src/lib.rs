@@ -2,6 +2,7 @@
 //! [`TOOLS`]; the desktop app and the CLI both go through [`Engine::run`], so anything the GUI
 //! can do the CLI can do too.
 
+pub mod activity;
 pub mod apps;
 pub mod battery;
 pub mod boot;
@@ -390,6 +391,10 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(LINUX),
     ToolSpec::new(
+        "activity.list",
+        "What Rewind OS did on this computer (cleanups, removals, changed settings) and the space it freed",
+    ),
+    ToolSpec::new(
         "upgrade.report",
         "Measure what the last Windows feature update left on the system drive (Windows.old and its working folders)",
     )
@@ -623,6 +628,8 @@ pub enum Request {
         #[serde(default)]
         releases: Vec<String>,
     },
+    #[serde(rename = "activity.list")]
+    ActivityList,
     #[serde(rename = "upgrade.report")]
     UpgradeReport,
     #[serde(rename = "upgrade.settings")]
@@ -677,6 +684,7 @@ pub enum Response {
     ScheduledRun(schedule::Run),
     Kernels(kernels::Report),
     KernelsRemoved(kernels::Removed),
+    Activity(activity::Report),
     Upgrade(upgrade::Report),
     Docker(docker::Report),
     DockerCleaned(docker::Cleaned),
@@ -721,7 +729,23 @@ impl Engine {
     }
 
     /// Runs `request`. Long requests report through `task` and stop early when it is cancelled.
+    /// What changes the system and finishes is kept in the activity record (`activity.rs`);
+    /// a request run with administrator rights is kept under the request inside it.
     pub fn run(&self, request: Request, task: &Task) -> Result<Response> {
+        let recorded = match &request {
+            Request::RunElevated { request } => request.id(),
+            other => other.id(),
+        };
+        let response = self.run_unrecorded(request, task)?;
+        if tool(recorded).is_some_and(|t| t.changes_system) {
+            activity::record(recorded, &response);
+        }
+        Ok(response)
+    }
+
+    /// Runs `request` without keeping it in the activity record: for the helper that runs one
+    /// request with administrator rights, whose caller keeps it instead.
+    pub fn run_unrecorded(&self, request: Request, task: &Task) -> Result<Response> {
         let id = request.id();
         if !tool(id).is_some_and(ToolSpec::available) {
             return Err(EngineError::Unsupported {
@@ -873,6 +897,7 @@ impl Engine {
             }
             Request::ScheduleRun => schedule::run(task).map(Response::ScheduledRun),
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
+            Request::ActivityList => Ok(Response::Activity(activity::report())),
             Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
             Request::UpgradeSettings => {
                 upgrade::open_settings()?;
@@ -957,6 +982,7 @@ impl Request {
             Request::ScheduleRun => "schedule.run",
             Request::KernelsList => "kernels.list",
             Request::KernelsClean { .. } => "kernels.clean",
+            Request::ActivityList => "activity.list",
             Request::UpgradeReport => "upgrade.report",
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",

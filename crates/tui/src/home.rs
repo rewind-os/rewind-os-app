@@ -19,13 +19,18 @@ pub struct State {
     pub overview: Option<Overview>,
     pub recommendations: Option<Vec<Recommendation>>,
     pub error: Option<String>,
+    pub activity: Option<rewind_os_engine::activity::Report>,
 }
+
+/// Entries of the activity record shown on Home.
+const SHOWN_ACTIVITY: usize = 5;
 
 impl State {
     pub fn load(&mut self) -> Vec<Effect> {
         vec![
             Effect::Run(Purpose::Overview, Request::SystemOverview),
             Effect::Run(Purpose::Recommendations, Request::Recommendations),
+            Effect::Run(Purpose::Activity, Request::ActivityList),
         ]
     }
 
@@ -42,6 +47,9 @@ impl State {
             (Purpose::Recommendations, Ok(Response::Recommendations(r))) => {
                 self.recommendations = Some(r)
             }
+            (Purpose::Activity, Ok(Response::Activity(report))) => self.activity = Some(report),
+            // Without the record, Home only leaves it out.
+            (Purpose::Activity, Err(_)) => {}
             (_, Err(err)) => self.error = Some(err),
             _ => {}
         }
@@ -163,12 +171,55 @@ impl State {
                 vec![Line::styled(stage, style::muted())]
             }
         };
+        let done = self.activity.as_ref().filter(|r| !r.entries.is_empty());
+        let shown = done.map_or(0, |r| r.entries.len().min(SHOWN_ACTIVITY));
+        let [advice, did] = Layout::vertical([
+            Constraint::Min(3),
+            Constraint::Length(if shown == 0 {
+                0
+            } else {
+                u16::try_from(shown).unwrap_or(5) + 2
+            }),
+        ])
+        .areas(rest);
         frame.render_widget(
             Paragraph::new(lines)
                 .wrap(Wrap { trim: false })
                 .block(block("Worth doing")),
-            rest,
+            advice,
         );
+        if let Some(report) = done {
+            let rows: Vec<Line> = report
+                .entries
+                .iter()
+                .take(SHOWN_ACTIVITY)
+                .map(|e| {
+                    Line::from(vec![
+                        Span::styled(
+                            format!("{:<12}", rewind_os_engine::format::local_date(e.at)),
+                            style::muted(),
+                        ),
+                        Span::raw(tr(e.label())),
+                        Span::styled(
+                            e.freed
+                                .map(|b| format!("  {}", bytes(b)))
+                                .unwrap_or_default(),
+                            style::size(),
+                        ),
+                    ])
+                })
+                .collect();
+            let title = if report.freed > 0 {
+                trf("{size} freed so far", &[("size", &bytes(report.freed))])
+            } else {
+                tr("What Rewind OS did").to_owned()
+            };
+            frame.render_widget(
+                Paragraph::new(rows)
+                    .block(Block::bordered().title(Span::styled(title, style::heading()))),
+                did,
+            );
+        }
     }
 }
 

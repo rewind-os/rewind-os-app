@@ -7,7 +7,9 @@ fn main() -> ExitCode {
     // Started by the scheduler: clean the scheduled categories with no window, and exit.
     if std::env::args().any(|a| a == rewind_os_engine::schedule::APP_FLAG) {
         let task = rewind_os_engine::Task::new();
-        return match rewind_os_engine::schedule::run(&task) {
+        // Through the engine, so the run is kept in the activity record like any other.
+        let engine = rewind_os_engine::Engine::new();
+        return match engine.run(rewind_os_engine::Request::ScheduleRun, &task) {
             Ok(_) => ExitCode::SUCCESS,
             Err(err) => {
                 eprintln!("Rewind OS: {err}");

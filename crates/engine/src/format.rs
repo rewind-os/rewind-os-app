@@ -47,6 +47,13 @@ pub fn signed_bytes(delta: i128) -> String {
 }
 
 /// A moment as a date in this computer's time zone: "2026-11-25".
+/// Date and time in this computer's time zone (`2026-11-30 14:05`).
+pub fn local_time(at: chrono::DateTime<chrono::Utc>) -> String {
+    at.with_timezone(&chrono::Local)
+        .format("%Y-%m-%d %H:%M")
+        .to_string()
+}
+
 pub fn local_date(at: chrono::DateTime<chrono::Utc>) -> String {
     at.with_timezone(&chrono::Local)
         .format("%Y-%m-%d")

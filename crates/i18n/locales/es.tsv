@@ -1137,6 +1137,8 @@ A Windows feature update keeps the previous installation (Windows.old) for ten d
 Windows removes it in Settings → System → Storage → Temporary files → Previous Windows installation(s) (rewind-os-cli upgrade settings opens it). After that, going back to the previous version of Windows is no longer possible.	Windows la quita en Configuración → Sistema → Almacenamiento → Archivos temporales → Instalaciones anteriores de Windows (rewind-os-cli upgrade settings lo abre). Después ya no se puede volver a la versión anterior de Windows.
 The last Windows update left {size} behind	La última actualización de Windows dejó {size} atrás
 The previous installation, kept to go back. Windows' own cleanup removes it; after that, going back is no longer possible.	La instalación anterior, guardada para poder volver. La limpieza de Windows la quita; después ya no se puede volver.
+Caches of older IDE versions	Cachés de versiones antiguas de IDE
+JetBrains IDEs (IntelliJ IDEA, PyCharm, Rider…) and Android Studio keep caches, indexes and logs for each version. Those of versions you updated from are no longer used; the newest of each stays, and settings and plugins are elsewhere.	Los IDE de JetBrains (IntelliJ IDEA, PyCharm, Rider…) y Android Studio guardan cachés, índices y registros de cada versión. Los de las versiones desde las que actualizaste ya no se usan; la más nueva de cada uno se queda, y la configuración y los plugins están en otro sitio.
 What Rewind OS did	Lo que hizo Rewind OS
 {size} freed so far	{size} liberados hasta ahora
 Rewind OS has not changed anything on this computer yet.	Rewind OS aún no ha cambiado nada en este equipo.

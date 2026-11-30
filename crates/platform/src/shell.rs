@@ -165,6 +165,72 @@ pub fn move_to_trash(paths: &[PathBuf]) -> Vec<TrashOutcome> {
         .collect()
 }
 
+/// What putting items back from the recycle bin did.
+#[derive(Debug, Clone, Default)]
+pub struct Restored {
+    pub restored: Vec<PathBuf>,
+    /// No longer in the recycle bin (it was emptied, or they were put back already).
+    pub missing: Vec<PathBuf>,
+    /// Something is at their place again, so they stay in the recycle bin.
+    pub occupied: Vec<PathBuf>,
+}
+
+/// Whether two paths name the same place: as written, or once their folders are resolved
+/// (Windows may write one with short names, `RUNNER~1`), without case on Windows.
+fn same_place(a: &Path, b: &Path) -> bool {
+    let text = |p: &Path| {
+        let t = p.to_string_lossy().replace('/', "\\");
+        let t = t.strip_prefix(r"\\?\").map(str::to_owned).unwrap_or(t);
+        if cfg!(windows) { t.to_lowercase() } else { t }
+    };
+    if text(a) == text(b) {
+        return true;
+    }
+    let resolved = |p: &Path| {
+        let parent = std::fs::canonicalize(p.parent()?).ok()?;
+        Some(text(&parent.join(p.file_name()?)))
+    };
+    matches!((resolved(a), resolved(b)), (Some(x), Some(y)) if x == y)
+}
+
+/// Puts `paths` back where they were, from the recycle bin: for each, the newest item there
+/// that came from that place. Nothing is overwritten.
+pub fn restore_from_trash(paths: &[PathBuf]) -> Result<Restored> {
+    #[cfg(any(windows, target_os = "linux"))]
+    {
+        let items = trash::os_limited::list().map_err(|e| PlatformError::Trash(e.to_string()))?;
+        let mut done = Restored::default();
+        let mut chosen = Vec::new();
+        for path in paths {
+            let newest = items
+                .iter()
+                .filter(|i| same_place(&i.original_path(), path))
+                .max_by_key(|i| i.time_deleted);
+            match newest {
+                None => done.missing.push(path.clone()),
+                Some(_) if std::fs::symlink_metadata(path).is_ok() => {
+                    done.occupied.push(path.clone())
+                }
+                Some(item) => chosen.push(item.clone()),
+            }
+        }
+        let wanted: Vec<PathBuf> = chosen.iter().map(trash::TrashItem::original_path).collect();
+        if !chosen.is_empty() {
+            trash::os_limited::restore_all(chosen)
+                .map_err(|e| PlatformError::Trash(e.to_string()))?;
+        }
+        done.restored = wanted;
+        Ok(done)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        let _ = (paths, same_place as fn(&Path, &Path) -> bool);
+        Err(PlatformError::Unsupported(
+            "putting items back from the Trash",
+        ))
+    }
+}
+
 /// What the recycle bin holds.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct BinSummary {

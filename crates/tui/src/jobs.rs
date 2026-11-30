@@ -12,6 +12,7 @@ pub enum Purpose {
     Overview,
     Recommendations,
     Activity,
+    Undo,
     Scan,
     Analyze,
     Clean,

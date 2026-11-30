@@ -162,7 +162,13 @@ enum Command {
     #[command(subcommand)]
     Update(Update),
     /// What Rewind OS did on this computer, and the space it freed.
-    History,
+    History {
+        /// Put back from the recycle bin what the action numbered N in the list moved there.
+        #[arg(long, value_name = "N")]
+        undo: Option<usize>,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Run a raw request, for example '{"tool":"cleanup.analyze"}'. Always prints JSON.
     Run {
         request: String,
@@ -601,7 +607,22 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         }
         Command::Overview => Request::SystemOverview,
         Command::Recommend => Request::Recommendations,
-        Command::History => Request::ActivityList,
+        Command::History { undo: None, .. } => Request::ActivityList,
+        Command::History { undo: Some(n), yes } => {
+            confirm(yes)?;
+            let listed = Engine::new()
+                .run(Request::ActivityList, &Task::new())
+                .map_err(|e| e.to_string())?;
+            let Response::Activity(report) = listed else {
+                return Err(tr(rewind_os_engine::activity::NOTHING_TO_PUT_BACK).to_owned());
+            };
+            let entry = n
+                .checked_sub(1)
+                .and_then(|i| report.entries.get(i))
+                .filter(|e| !e.restorable.is_empty())
+                .ok_or_else(|| tr(rewind_os_engine::activity::NOTHING_TO_PUT_BACK).to_owned())?;
+            Request::ActivityUndo { at: entry.at }
+        }
         Command::Mcp {
             read_roots,
             write_roots,
@@ -1844,12 +1865,56 @@ fn print_human(response: &Response, top: usize) {
                     ))
                 );
             }
-            for e in &report.entries {
+            let can_undo = rewind_os_engine::tool("activity.undo").is_some_and(|t| t.available());
+            let mut any = false;
+            for (i, e) in report.entries.iter().enumerate() {
+                let undo = (can_undo && !e.restorable.is_empty()).then(|| {
+                    any = true;
+                    format!("  [{}]", i + 1)
+                });
                 println!(
-                    "{}  {:<40} {}",
+                    "{}  {:<40} {}{}",
                     paint::muted(rewind_os_engine::format::local_time(e.at)),
                     tr(e.label()),
-                    paint::size(e.freed.map(bytes).unwrap_or_default())
+                    paint::size(e.freed.filter(|b| *b > 0).map(bytes).unwrap_or_default()),
+                    paint::heading(undo.unwrap_or_default())
+                );
+            }
+            if any {
+                println!(
+                    "\n{}",
+                    paint::muted(tr(
+                        "What has a number can be put back from the recycle bin: rewind-os-cli history --undo N --yes"
+                    ))
+                );
+            }
+        }
+        Response::Undone(done) => {
+            println!(
+                "{}",
+                trf(
+                    "Put back {n} items where they were.",
+                    &[("n", &count(done.restored.len() as u64))]
+                )
+            );
+            for p in &done.missing {
+                eprintln!(
+                    "{}",
+                    paint::warn(format!(
+                        "{}: {}",
+                        p.display(),
+                        tr("no longer in the recycle bin")
+                    ))
+                );
+            }
+            for p in &done.occupied {
+                eprintln!(
+                    "{}",
+                    paint::warn(format!(
+                        "{}: {}",
+                        p.display(),
+                        tr("something is there again, so it stays in the recycle bin")
+                    ))
                 );
             }
         }

@@ -395,6 +395,12 @@ pub const TOOLS: &[ToolSpec] = &[
         "What Rewind OS did on this computer (cleanups, removals, changed settings) and the space it freed",
     ),
     ToolSpec::new(
+        "activity.undo",
+        "Put back from the recycle bin what one action of the activity record moved there",
+    )
+    .changes()
+    .only(WINDOWS_LINUX),
+    ToolSpec::new(
         "upgrade.report",
         "Measure what the last Windows feature update left on the system drive (Windows.old and its working folders)",
     )
@@ -630,6 +636,9 @@ pub enum Request {
     },
     #[serde(rename = "activity.list")]
     ActivityList,
+    /// `at` as `activity.list` gave it.
+    #[serde(rename = "activity.undo")]
+    ActivityUndo { at: chrono::DateTime<chrono::Utc> },
     #[serde(rename = "upgrade.report")]
     UpgradeReport,
     #[serde(rename = "upgrade.settings")]
@@ -685,6 +694,7 @@ pub enum Response {
     Kernels(kernels::Report),
     KernelsRemoved(kernels::Removed),
     Activity(activity::Report),
+    Undone(activity::Undone),
     Upgrade(upgrade::Report),
     Docker(docker::Report),
     DockerCleaned(docker::Cleaned),
@@ -898,6 +908,7 @@ impl Engine {
             Request::ScheduleRun => schedule::run(task).map(Response::ScheduledRun),
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
             Request::ActivityList => Ok(Response::Activity(activity::report())),
+            Request::ActivityUndo { at } => activity::undo(at).map(Response::Undone),
             Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
             Request::UpgradeSettings => {
                 upgrade::open_settings()?;
@@ -983,6 +994,7 @@ impl Request {
             Request::KernelsList => "kernels.list",
             Request::KernelsClean { .. } => "kernels.clean",
             Request::ActivityList => "activity.list",
+            Request::ActivityUndo { .. } => "activity.undo",
             Request::UpgradeReport => "upgrade.report",
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",

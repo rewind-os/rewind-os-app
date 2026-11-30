@@ -385,9 +385,8 @@ impl App {
 
     pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) -> Vec<Effect> {
         match purpose {
-            Purpose::Overview | Purpose::Recommendations | Purpose::Activity => {
-                self.home.finished(purpose, outcome);
-                Vec::new()
+            Purpose::Overview | Purpose::Recommendations | Purpose::Activity | Purpose::Undo => {
+                self.home.finished(purpose, outcome)
             }
             Purpose::Scan => {
                 self.scan.finished(outcome);

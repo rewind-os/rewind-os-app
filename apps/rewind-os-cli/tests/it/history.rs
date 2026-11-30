@@ -56,3 +56,64 @@ fn a_cleanup_is_kept_with_what_it_freed_and_the_helper_keeps_nothing() -> Result
     assert_eq!(lines, 1);
     Ok(())
 }
+
+#[test]
+fn what_went_to_the_recycle_bin_is_put_back_once_and_never_over_a_new_file() -> Result {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let documents = home.join("Documents");
+    std::fs::create_dir_all(&documents)?;
+    let old = documents.join("old.txt");
+    let other = documents.join("other.txt");
+    std::fs::write(&old, b"keep me")?;
+    std::fs::write(&other, b"me too")?;
+    let paths = [old.display().to_string(), other.display().to_string()];
+
+    let trashed = cli(home, &["trash", &paths[0], &paths[1], "--yes"])?;
+    assert!(
+        trashed.status.success(),
+        "{}",
+        String::from_utf8_lossy(&trashed.stderr)
+    );
+    assert!(!old.exists() && !other.exists());
+    assert!(history(home)?.contains("[1]"));
+
+    // Something new took the place of one of them: it stays, and the other comes back.
+    std::fs::write(&other, b"a new file")?;
+    assert!(
+        !cli(home, &["history", "--undo", "1"])?.status.success(),
+        "needs --yes"
+    );
+    let undone = cli(home, &["history", "--undo", "1", "--yes"])?;
+    assert!(
+        undone.status.success(),
+        "{}",
+        String::from_utf8_lossy(&undone.stderr)
+    );
+    assert_eq!(std::fs::read(&old)?, b"keep me");
+    assert_eq!(std::fs::read(&other)?, b"a new file");
+
+    // Putting back is kept too, as the newest entry; the first still offers what waits.
+    let kept = history(home)?;
+    assert!(kept.contains("[2]"), "{kept}");
+    assert!(
+        !kept.contains("[1]"),
+        "putting back is not put back itself: {kept}"
+    );
+    // What came back no longer counts as freed: only the 6 bytes still in the bin.
+    assert!(kept.contains("6 B freed so far"), "{kept}");
+    std::fs::remove_file(&other)?;
+    assert!(
+        cli(home, &["history", "--undo", "2", "--yes"])?
+            .status
+            .success()
+    );
+    assert_eq!(std::fs::read(&other)?, b"me too");
+    // Nothing is left to put back.
+    assert!(
+        !cli(home, &["history", "--undo", "2", "--yes"])?
+            .status
+            .success()
+    );
+    Ok(())
+}

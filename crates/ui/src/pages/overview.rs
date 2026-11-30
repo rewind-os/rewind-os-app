@@ -243,10 +243,33 @@ impl State {
                 ui.add_space(t.gap * 1.5);
                 charts::section_title(ui, tr("System"));
                 system(ui, &overview);
+                let mut undo = None;
                 if let Some(report) = self.activity.as_ref().filter(|r| !r.entries.is_empty()) {
                     ui.add_space(t.gap * 1.5);
                     charts::section_title(ui, tr("What Rewind OS did"));
-                    activity(ui, report);
+                    undo = activity(ui, report);
+                }
+                if let Some(at) = undo {
+                    match shared
+                        .engine
+                        .run(Request::ActivityUndo { at }, &rewind_os_engine::Task::new())
+                    {
+                        Ok(Response::Undone(done)) => {
+                            shared.info(trf(
+                                "Put back {n} items where they were.",
+                                &[("n", &done.restored.len().to_string())],
+                            ));
+                            if !done.occupied.is_empty() {
+                                shared.error(trf(
+                                    "{n} stay in the recycle bin: something is at their place again.",
+                                    &[("n", &done.occupied.len().to_string())],
+                                ));
+                            }
+                        }
+                        Ok(_) => {}
+                        Err(err) => shared.error(crate::widgets::error_text(&err)),
+                    }
+                    self.activity = None;
                 }
                 ui.add_space(t.gap);
             });
@@ -440,9 +463,15 @@ fn trend_text(trend: &rewind_os_engine::space::Trend) -> Option<String> {
 /// Entries of the activity record shown on Home.
 const SHOWN_ACTIVITY: usize = 8;
 
-/// What Rewind OS freed in all, and its last actions.
-fn activity(ui: &mut egui::Ui, report: &rewind_os_engine::activity::Report) {
+/// What Rewind OS freed in all, and its last actions. Returns the action whose files the
+/// person asked to put back.
+fn activity(
+    ui: &mut egui::Ui,
+    report: &rewind_os_engine::activity::Report,
+) -> Option<chrono::DateTime<chrono::Utc>> {
     let t = theme::current(ui.ctx());
+    let can_undo = rewind_os_engine::tool("activity.undo").is_some_and(|t| t.available());
+    let mut undo = None;
     card(ui, |ui| {
         ui.set_width(ui.available_width());
         if report.freed > 0 {
@@ -457,7 +486,7 @@ fn activity(ui: &mut egui::Ui, report: &rewind_os_engine::activity::Report) {
             ui.add_space(6.0);
         }
         egui::Grid::new("activity")
-            .num_columns(3)
+            .num_columns(4)
             .spacing([18.0, 6.0])
             .show(ui, |ui| {
                 for entry in report.entries.iter().take(SHOWN_ACTIVITY) {
@@ -467,13 +496,26 @@ fn activity(ui: &mut egui::Ui, report: &rewind_os_engine::activity::Report) {
                     );
                     ui.label(tr(entry.label()));
                     ui.label(
-                        RichText::new(entry.freed.map(bytes).unwrap_or_default())
+                        RichText::new(entry.freed.filter(|b| *b > 0).map(bytes).unwrap_or_default())
                             .family(crate::theme::bold()),
                     );
+                    if can_undo && !entry.restorable.is_empty() {
+                        if widgets::row_button(ui, tr("Put back"), true)
+                            .on_hover_text(tr(
+                                "Puts these files back where they were, from the recycle bin. Nothing is overwritten.",
+                            ))
+                            .clicked()
+                        {
+                            undo = Some(entry.at);
+                        }
+                    } else {
+                        ui.label("");
+                    }
                     ui.end_row();
                 }
             });
     });
+    undo
 }
 
 /// The computer, its memory as a gauge, and Windows' own large files as shares of their total.

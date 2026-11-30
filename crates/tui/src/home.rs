@@ -20,6 +20,8 @@ pub struct State {
     pub recommendations: Option<Vec<Recommendation>>,
     pub error: Option<String>,
     pub activity: Option<rewind_os_engine::activity::Report>,
+    /// What putting files back said, and whether it is an error.
+    pub note: Option<(String, bool)>,
 }
 
 /// Entries of the activity record shown on Home.
@@ -37,26 +39,64 @@ impl State {
     pub fn key(&mut self, key: KeyEvent) -> Vec<Effect> {
         match key.code {
             KeyCode::Char('r') => self.load(),
+            KeyCode::Char('u') => match self.undoable() {
+                Some(at) => vec![Effect::Run(Purpose::Undo, Request::ActivityUndo { at })],
+                None => Vec::new(),
+            },
             _ => Vec::new(),
         }
     }
 
-    pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) {
+    pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) -> Vec<Effect> {
         match (purpose, outcome) {
             (Purpose::Overview, Ok(Response::Overview(o))) => self.overview = Some(o),
             (Purpose::Recommendations, Ok(Response::Recommendations(r))) => {
                 self.recommendations = Some(r)
             }
             (Purpose::Activity, Ok(Response::Activity(report))) => self.activity = Some(report),
+            (Purpose::Undo, Ok(Response::Undone(done))) => {
+                let mut text = trf(
+                    "Put back {n} items where they were.",
+                    &[("n", &done.restored.len().to_string())],
+                );
+                if !done.occupied.is_empty() {
+                    text.push(' ');
+                    text.push_str(&trf(
+                        "{n} stay in the recycle bin: something is at their place again.",
+                        &[("n", &done.occupied.len().to_string())],
+                    ));
+                }
+                self.note = Some((text, !done.occupied.is_empty()));
+                return vec![Effect::Run(Purpose::Activity, Request::ActivityList)];
+            }
+            (Purpose::Undo, Err(err)) => self.note = Some((err, true)),
             // Without the record, Home only leaves it out.
             (Purpose::Activity, Err(_)) => {}
             (_, Err(err)) => self.error = Some(err),
             _ => {}
         }
+        Vec::new()
+    }
+
+    /// The newest action whose files can still be put back from the recycle bin.
+    fn undoable(&self) -> Option<chrono::DateTime<chrono::Utc>> {
+        if !rewind_os_engine::tool("activity.undo").is_some_and(|t| t.available()) {
+            return None;
+        }
+        self.activity
+            .as_ref()?
+            .entries
+            .iter()
+            .find(|e| !e.restorable.is_empty())
+            .map(|e| e.at)
     }
 
     pub fn hints(&self) -> Vec<(&'static str, &'static str)> {
-        vec![("r", tr("Refresh"))]
+        let mut hints = vec![("r", tr("Refresh"))];
+        if self.undoable().is_some() {
+            hints.push(("u", tr("Put back the last files sent to the recycle bin")));
+        }
+        hints
     }
 
     pub fn draw(&self, frame: &mut Frame, area: Rect, jobs: &Jobs) {
@@ -172,7 +212,8 @@ impl State {
             }
         };
         let done = self.activity.as_ref().filter(|r| !r.entries.is_empty());
-        let shown = done.map_or(0, |r| r.entries.len().min(SHOWN_ACTIVITY));
+        let shown = done.map_or(0, |r| r.entries.len().min(SHOWN_ACTIVITY))
+            + usize::from(self.note.is_some() && done.is_some());
         let [advice, did] = Layout::vertical([
             Constraint::Min(3),
             Constraint::Length(if shown == 0 {
@@ -189,26 +230,36 @@ impl State {
             advice,
         );
         if let Some(report) = done {
-            let rows: Vec<Line> = report
-                .entries
+            let mut rows: Vec<Line> = self
+                .note
                 .iter()
-                .take(SHOWN_ACTIVITY)
-                .map(|e| {
-                    Line::from(vec![
-                        Span::styled(
-                            format!("{:<12}", rewind_os_engine::format::local_date(e.at)),
-                            style::muted(),
-                        ),
-                        Span::raw(tr(e.label())),
-                        Span::styled(
-                            e.freed
-                                .map(|b| format!("  {}", bytes(b)))
-                                .unwrap_or_default(),
-                            style::size(),
-                        ),
-                    ])
+                .map(|(text, error)| {
+                    Line::styled(
+                        text.clone(),
+                        if *error {
+                            style::error()
+                        } else {
+                            style::good()
+                        },
+                    )
                 })
                 .collect();
+            rows.extend(report.entries.iter().take(SHOWN_ACTIVITY).map(|e| {
+                Line::from(vec![
+                    Span::styled(
+                        format!("{:<12}", rewind_os_engine::format::local_date(e.at)),
+                        style::muted(),
+                    ),
+                    Span::raw(tr(e.label())),
+                    Span::styled(
+                        e.freed
+                            .filter(|b| *b > 0)
+                            .map(|b| format!("  {}", bytes(b)))
+                            .unwrap_or_default(),
+                        style::size(),
+                    ),
+                ])
+            }));
             let title = if report.freed > 0 {
                 trf("{size} freed so far", &[("size", &bytes(report.freed))])
             } else {

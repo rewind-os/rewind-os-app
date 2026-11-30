@@ -23,6 +23,8 @@ large forgotten files and programs that start with the system for no reason.
   when it would be full within two months, Home says so (one figure a day per drive, free and
   total space only, stays on this computer in the app's data folder). At the bottom, what Rewind OS did and what it freed so far
   (`rewind-os-cli history`; only the action, its date and the space, also in the data folder).
+  What went to the recycle bin can be put back from there with one click (Windows and Linux;
+  `rewind-os-cli history --undo N --yes`); for that, its paths are kept too.
 - **Disk analyzer**: scans a drive or folder in parallel; folder list, treemap, largest files and
   size per file type. Run as administrator on Windows, it reads an NTFS drive's master file table
   in one pass, in seconds. "What changed" names the folders that grew or shrank most since the

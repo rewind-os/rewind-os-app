@@ -15,6 +15,8 @@ pub struct State {
     job: Option<Job>,
     advice_job: Option<Job>,
     advice: Option<Vec<Recommendation>>,
+    /// What Rewind OS did; read again with the recommendations.
+    activity: Option<rewind_os_engine::activity::Report>,
 }
 
 impl State {
@@ -27,6 +29,7 @@ impl State {
             job: Some(Job::start(ctx, engine, Request::SystemOverview)),
             advice_job: Some(Job::start(ctx, engine, Request::Recommendations)),
             advice: None,
+            activity: None,
         }
     }
 
@@ -42,7 +45,10 @@ impl State {
             None => {}
         }
         match jobs::finished(&mut self.advice_job, ctx) {
-            Some(Ok(Response::Recommendations(list))) => self.advice = Some(list),
+            Some(Ok(Response::Recommendations(list))) => {
+                self.advice = Some(list);
+                self.activity = None;
+            }
             Some(Ok(_)) => {}
             Some(Err(err)) => shared.error(err),
             None => {}
@@ -212,6 +218,15 @@ impl State {
                 Request::Recommendations,
             ));
         }
+        if self.activity.is_none() || refresh {
+            self.activity = match shared
+                .engine
+                .run(Request::ActivityList, &rewind_os_engine::Task::new())
+            {
+                Ok(Response::Activity(report)) => Some(report),
+                _ => None,
+            };
+        }
         let Some(overview) = shared.overview.clone() else {
             ui.spinner();
             return;
@@ -228,6 +243,11 @@ impl State {
                 ui.add_space(t.gap * 1.5);
                 charts::section_title(ui, tr("System"));
                 system(ui, &overview);
+                if let Some(report) = self.activity.as_ref().filter(|r| !r.entries.is_empty()) {
+                    ui.add_space(t.gap * 1.5);
+                    charts::section_title(ui, tr("What Rewind OS did"));
+                    activity(ui, report);
+                }
                 ui.add_space(t.gap);
             });
     }
@@ -415,6 +435,45 @@ fn trend_text(trend: &rewind_os_engine::space::Trend) -> Option<String> {
         None => trf("Loses {size} of free space a week", &[("size", &size)]),
     };
     Some(text)
+}
+
+/// Entries of the activity record shown on Home.
+const SHOWN_ACTIVITY: usize = 8;
+
+/// What Rewind OS freed in all, and its last actions.
+fn activity(ui: &mut egui::Ui, report: &rewind_os_engine::activity::Report) {
+    let t = theme::current(ui.ctx());
+    card(ui, |ui| {
+        ui.set_width(ui.available_width());
+        if report.freed > 0 {
+            ui.label(
+                RichText::new(trf(
+                    "{size} freed so far",
+                    &[("size", &bytes(report.freed))],
+                ))
+                .family(crate::theme::bold())
+                .size(16.0),
+            );
+            ui.add_space(6.0);
+        }
+        egui::Grid::new("activity")
+            .num_columns(3)
+            .spacing([18.0, 6.0])
+            .show(ui, |ui| {
+                for entry in report.entries.iter().take(SHOWN_ACTIVITY) {
+                    ui.label(
+                        RichText::new(rewind_os_engine::format::local_date(entry.at))
+                            .color(t.text_muted),
+                    );
+                    ui.label(tr(entry.label()));
+                    ui.label(
+                        RichText::new(entry.freed.map(bytes).unwrap_or_default())
+                            .family(crate::theme::bold()),
+                    );
+                    ui.end_row();
+                }
+            });
+    });
 }
 
 /// The computer, its memory as a gauge, and Windows' own large files as shares of their total.

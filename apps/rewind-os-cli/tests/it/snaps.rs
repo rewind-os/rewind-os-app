@@ -27,12 +27,17 @@ fn script(path: &Path, body: &str) -> Result {
 }
 
 fn cli(bin: &Path, args: &[&str]) -> Result<Output> {
+    // A made-up home next to the stand-in tools, so the activity record of a change stays
+    // out of the real one.
+    let home = bin.parent().unwrap_or(bin).join("home");
     let mut path = std::ffi::OsString::from(bin);
     path.push(":");
     path.push(std::env::var_os("PATH").unwrap_or_default());
     Ok(Command::new(env!("CARGO_BIN_EXE_rewind-os-cli"))
         .args(args)
         .env("PATH", path)
+        .env("HOME", &home)
+        .env_remove("XDG_DATA_HOME")
         .output()?)
 }
 

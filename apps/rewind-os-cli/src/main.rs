@@ -161,8 +161,16 @@ enum Command {
     /// New versions of Rewind OS.
     #[command(subcommand)]
     Update(Update),
+    /// What Rewind OS did on this computer, and the space it freed.
+    History,
     /// Run a raw request, for example '{"tool":"cleanup.analyze"}'. Always prints JSON.
-    Run { request: String },
+    Run {
+        request: String,
+        /// Run by the app's helper with administrator rights: the app keeps it in the
+        /// activity record, so this copy does not.
+        #[arg(long, hide = true)]
+        elevated: bool,
+    },
 }
 
 #[derive(Subcommand)]
@@ -495,6 +503,7 @@ fn main() -> ExitCode {
         | Command::Processes(Processes::List { top }) => *top,
         _ => 20,
     };
+    let elevated_helper = matches!(cli.command, Command::Run { elevated: true, .. });
     let request = match build(cli.command, &mut json) {
         Ok(Some(request)) => request,
         Ok(None) => return ExitCode::SUCCESS,
@@ -506,7 +515,11 @@ fn main() -> ExitCode {
     let task = Arc::new(Task::new());
     stop_on_ctrl_c(&task);
     let reporter = (!json && std::io::stderr().is_terminal()).then(|| spawn_reporter(&task));
-    let result = Engine::new().run(request, &task);
+    let result = if elevated_helper {
+        Engine::new().run_unrecorded(request, &task)
+    } else {
+        Engine::new().run(request, &task)
+    };
     drop(reporter);
     match result {
         Ok(response) => {
@@ -588,6 +601,7 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         }
         Command::Overview => Request::SystemOverview,
         Command::Recommend => Request::Recommendations,
+        Command::History => Request::ActivityList,
         Command::Mcp {
             read_roots,
             write_roots,
@@ -855,7 +869,7 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             confirm(yes)?;
             Request::JournalVacuum
         }
-        Command::Run { request } => {
+        Command::Run { request, .. } => {
             *json = true;
             serde_json::from_str(&request).map_err(|e| format!("{}: {e}", tr("Invalid request")))?
         }
@@ -1813,6 +1827,30 @@ fn print_human(response: &Response, top: usize) {
             );
             for (release, why) in &done.failed {
                 eprintln!("{}", paint::warn(format!("{release}: {}", tr_text(why))));
+            }
+        }
+        Response::Activity(report) => {
+            if report.entries.is_empty() {
+                println!(
+                    "{}",
+                    tr("Rewind OS has not changed anything on this computer yet.")
+                );
+            } else if report.freed > 0 {
+                println!(
+                    "{}\n",
+                    paint::heading(trf(
+                        "{size} freed so far",
+                        &[("size", &bytes(report.freed))]
+                    ))
+                );
+            }
+            for e in &report.entries {
+                println!(
+                    "{}  {:<40} {}",
+                    paint::muted(rewind_os_engine::format::local_time(e.at)),
+                    tr(e.label()),
+                    paint::size(e.freed.map(bytes).unwrap_or_default())
+                );
             }
         }
         Response::Upgrade(report) => {

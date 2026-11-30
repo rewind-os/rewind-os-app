@@ -1139,3 +1139,30 @@ The last Windows update left {size} behind	La última actualización de Windows 
 The previous installation, kept to go back. Windows' own cleanup removes it; after that, going back is no longer possible.	La instalación anterior, guardada para poder volver. La limpieza de Windows la quita; después ya no se puede volver.
 Caches of older IDE versions	Cachés de versiones antiguas de IDE
 JetBrains IDEs (IntelliJ IDEA, PyCharm, Rider…) and Android Studio keep caches, indexes and logs for each version. Those of versions you updated from are no longer used; the newest of each stays, and settings and plugins are elsewhere.	Los IDE de JetBrains (IntelliJ IDEA, PyCharm, Rider…) y Android Studio guardan cachés, índices y registros de cada versión. Los de las versiones desde las que actualizaste ya no se usan; la más nueva de cada uno se queda, y la configuración y los plugins están en otro sitio.
+What Rewind OS did	Lo que hizo Rewind OS
+{size} freed so far	{size} liberados hasta ahora
+Rewind OS has not changed anything on this computer yet.	Rewind OS aún no ha cambiado nada en este equipo.
+Cleaned junk files	Limpió archivos basura
+Scheduled cleanup	Limpieza programada
+Changed the scheduled cleanup	Cambió la limpieza programada
+Moved files to the recycle bin	Movió archivos a la papelera
+Emptied the recycle bin	Vació la papelera
+Removed build folders	Quitó carpetas de compilación
+Uninstalled a program	Desinstaló un programa
+Removed preinstalled apps	Quitó apps preinstaladas
+Changed a startup program	Cambió un programa de inicio
+Changed a Windows setting	Cambió un ajuste de Windows
+Closed a program	Cerró un programa
+Changed the power plan	Cambió el plan de energía
+Optimized the drives	Optimizó los discos
+Compacted a virtual disk	Compactó un disco virtual
+Removed old driver packages	Quitó paquetes de drivers antiguos
+Removed old kernels	Quitó kernels antiguos
+Removed old Snap revisions	Quitó revisiones antiguas de Snap
+Removed Docker's build cache	Quitó la caché de compilación de Docker
+Deleted old restore points	Eliminó puntos de restauración antiguos
+Cleaned the component store	Limpió el almacén de componentes
+Changed hibernation	Cambió la hibernación
+Trimmed the system journal	Recortó el registro del sistema
+Installed an update	Instaló una actualización
+Changed the system	Cambió el sistema

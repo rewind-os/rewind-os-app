@@ -53,7 +53,7 @@ pub fn applescript_string(text: &str) -> String {
 /// word whatever it contains.
 pub fn applescript(cli: &str, request_json: &str) -> String {
     format!(
-        "do shell script (quoted form of {}) & \" --json run \" & (quoted form of {}) with administrator privileges",
+        "do shell script (quoted form of {}) & \" --json run --elevated \" & (quoted form of {}) with administrator privileges",
         applescript_string(cli),
         applescript_string(request_json)
     )
@@ -72,7 +72,7 @@ pub fn run(request: &Request) -> Result<Value> {
     let cli = helper().ok_or(EngineError::Refused(NO_HELPER))?;
     let cli = cli.to_string_lossy().into_owned();
     let done = match Os::current() {
-        Os::Linux => process::run("pkexec", &[&cli, "--json", "run", &json])?,
+        Os::Linux => process::run("pkexec", &[&cli, "--json", "run", "--elevated", &json])?,
         Os::MacOs => process::run("osascript", &["-e", &applescript(&cli, &json)])?,
         Os::Windows => return Err(PlatformError::Unsupported("run one request elevated").into()),
     };

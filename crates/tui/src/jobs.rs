@@ -11,6 +11,7 @@ use std::time::{Duration, Instant};
 pub enum Purpose {
     Overview,
     Recommendations,
+    Activity,
     Scan,
     Analyze,
     Clean,

@@ -397,7 +397,12 @@ fn a_copy_apt_dnf_or_zypper_installed_is_updated_by_them_only_for_rewind_os() {
 fn the_app_bundle_is_swapped_whole_and_the_old_one_kept_until_the_next_start()
 -> Result<(), Box<dyn std::error::Error>> {
     use rewind_os_engine::update::replace_bundle;
-    let root = tempfile::tempdir()?;
+    // In the home folder, as an installed app would be: the safety guard never removes
+    // anything under /var, where the system's temporary folder is.
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or("no home")?;
+    let root = tempfile::tempdir_in(home)?;
     let app = root.path().join("Applications/Rewind OS.app");
     let bundle = |dir: &Path, version: &str| -> std::io::Result<()> {
         std::fs::create_dir_all(dir.join("Contents/MacOS"))?;
@@ -433,4 +438,33 @@ fn only_a_program_inside_an_app_bundle_has_one() {
         bundle_of(Path::new("/Applications/Rewind OS/Contents/MacOS/x")),
         None
     );
+}
+
+/// On a Mac: where an earlier `.old` cannot be removed (the system's temporary folder, which the
+/// safety guard never empties), the update refuses before touching anything.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_old_copy_in_the_way_stops_the_update_before_anything_changes()
+-> Result<(), Box<dyn std::error::Error>> {
+    use rewind_os_engine::update::replace_bundle;
+    let root = tempfile::tempdir()?;
+    let app = root.path().join("Rewind OS.app");
+    let bundle = |dir: &Path, version: &str| -> std::io::Result<()> {
+        std::fs::create_dir_all(dir.join("Contents/MacOS"))?;
+        std::fs::write(dir.join("Contents/MacOS/rewind-os"), version)
+    };
+    bundle(&app, "installed")?;
+    bundle(
+        &root.path().join("Rewind OS.app.old"),
+        "left by an earlier update",
+    )?;
+    let new = root.path().join("mount/Rewind OS.app");
+    bundle(&new, "new")?;
+    assert!(replace_bundle(&app, &new).is_err());
+    assert_eq!(
+        std::fs::read_to_string(app.join("Contents/MacOS/rewind-os"))?,
+        "installed"
+    );
+    assert!(!root.path().join(".Rewind OS.app.new").exists());
+    Ok(())
 }

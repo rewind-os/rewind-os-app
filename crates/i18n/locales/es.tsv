@@ -1195,3 +1195,4 @@ Rewind OS downloads version {version} from GitHub, checks that the Rewind OS pro
 This copy does not run from an app in a folder like Applications; download the new version from its page.	Esta copia no se ejecuta desde una app en una carpeta como Aplicaciones; descarga la versión nueva desde su página.
 No assistant has connected yet.	Aún no se ha conectado ningún asistente.
 by an assistant	por un asistente
+A copy of Rewind OS an earlier update left (Rewind OS.app.old) could not be removed; move it to the Trash and update again.	No se pudo quitar una copia de Rewind OS que dejó una actualización anterior (Rewind OS.app.old); muévela a la Papelera y vuelve a actualizar.

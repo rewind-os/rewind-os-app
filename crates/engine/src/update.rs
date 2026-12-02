@@ -46,6 +46,7 @@ pub const FROM_PACKAGE_MANAGER: &str =
     "This copy was installed with the system's package manager; update it from there.";
 pub const NOT_AS_ROOT: &str =
     "Only a copy a package manager installed is updated with administrator rights.";
+pub const OLD_IN_THE_WAY: &str = "A copy of Rewind OS an earlier update left (Rewind OS.app.old) could not be removed; move it to the Trash and update again.";
 pub const FROM_FLATPAK: &str = "This copy is a Flatpak; update it with Flatpak.";
 pub const NOT_ON_MAC: &str = "This copy does not run from an app in a folder like Applications; download the new version from its page.";
 pub const UNKNOWN_PLACE: &str =
@@ -593,14 +594,25 @@ pub fn replace_bundle(bundle: &Path, new: &Path) -> Result<(), EngineError> {
         let path = path.to_path_buf();
         move |source| EngineError::Io { path, source }
     };
+    // What an earlier update left must go first; if it cannot, nothing is touched.
+    remove_bundle_safely(&old);
+    if std::fs::symlink_metadata(&old).is_ok() {
+        return Err(EngineError::Refused(OLD_IN_THE_WAY));
+    }
     remove_bundle_safely(&staged);
     let new_text = new.to_string_lossy().into_owned();
     let staged_text = staged.to_string_lossy().into_owned();
-    rewind_os_platform::process::run_checked("ditto", &[&new_text, &staged_text])?;
-    remove_bundle_safely(&old);
-    std::fs::rename(bundle, &old).map_err(io(bundle))?;
+    if let Err(e) = rewind_os_platform::process::run_checked("ditto", &[&new_text, &staged_text]) {
+        remove_bundle_safely(&staged);
+        return Err(e.into());
+    }
+    if let Err(e) = std::fs::rename(bundle, &old).map_err(io(bundle)) {
+        remove_bundle_safely(&staged);
+        return Err(e);
+    }
     if let Err(e) = std::fs::rename(&staged, bundle).map_err(io(&staged)) {
         let _ = std::fs::rename(&old, bundle);
+        remove_bundle_safely(&staged);
         return Err(e);
     }
     Ok(())

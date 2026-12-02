@@ -46,6 +46,7 @@ fn program(manager: &'static str, name: &str) -> InstalledProgram {
         installed_on: None,
         scope: Scope::Machine,
         manager: Some(manager),
+        last_used: None,
     }
 }
 

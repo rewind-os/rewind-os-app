@@ -268,6 +268,8 @@ pub struct Shared {
     pub cleanup_request: Option<Vec<String>>,
     /// Search for program leftovers when the page opens.
     pub leftovers_request: bool,
+    /// Home asked to show installed programs least recently opened first.
+    pub programs_by_use: bool,
     pub relaunch: Option<Job>,
     /// Program icons, shared by the pages that list programs.
     pub icons: crate::icons::IconCache,
@@ -422,6 +424,7 @@ impl App {
                 scan_request: crate::devtools::scan_path(),
                 cleanup_request: None,
                 leftovers_request: false,
+                programs_by_use: false,
                 relaunch: None,
                 icons: Default::default(),
             },

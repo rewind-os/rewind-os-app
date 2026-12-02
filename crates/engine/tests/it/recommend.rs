@@ -377,3 +377,19 @@ fn local_snapshots_are_named_only_when_the_drive_is_tight() {
     assert!(!advice(60, Some(0)));
     assert!(!advice(60, None));
 }
+
+#[test]
+fn programs_unused_for_a_year_are_named_only_when_they_take_a_gigabyte() {
+    let advice = |unused_programs| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            unused_programs,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "unused_programs")
+    };
+    assert!(advice(None).is_none());
+    assert!(advice(Some((3, 200 * 1024 * 1024))).is_none());
+    assert!(advice(Some((3, 4 * GB))).is_some_and(|r| r.action == Action::UnusedPrograms));
+}

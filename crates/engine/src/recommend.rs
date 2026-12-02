@@ -62,6 +62,8 @@ pub enum Action {
     Battery,
     /// Open the maintenance page (old kernels, Snap revisions, driver packages).
     Maintenance,
+    /// Open installed programs, least recently opened first.
+    UnusedPrograms,
     /// Open junk cleanup, where the scheduled cleanup is turned on.
     Schedule,
 }
@@ -145,7 +147,13 @@ pub struct Facts {
     pub schedule_off: bool,
     /// Time Machine's local snapshots on the startup disk (macOS).
     pub local_snapshots: Option<usize>,
+    /// Programs last opened over a year ago (known last use only): how many and the size their
+    /// installers declared.
+    pub unused_programs: Option<(usize, u64)>,
 }
+
+/// A program not opened for this long is worth asking about.
+pub const UNUSED_DAYS: i64 = 365;
 
 /// Below this, what updates left behind is not worth a line on Home.
 const OLD_VERSIONS_WORTH: u64 = 500 * MB;
@@ -529,6 +537,21 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    if let Some((n, bytes)) = facts.unused_programs
+        && n > 0
+        && bytes >= GB
+    {
+        out.push(Recommendation {
+            id: "unused_programs",
+            level: Level::Tip,
+            title: "{n} programs you have not opened in a year take {size}",
+            detail: "Uninstall the ones you no longer need with their own uninstaller.",
+            args: vec![("n", n.to_string()), ("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::UnusedPrograms,
+        });
+    }
+
     // macOS frees them itself when space runs short; worth a word only when the drive is tight.
     if let Some(n) = facts.local_snapshots.filter(|n| *n > 0)
         && system_drive_tight
@@ -715,6 +738,19 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .and_then(|r| r.ok())
                 .map(|list| list.len())
         });
+        let unused_programs = s.spawn(|| {
+            let since = chrono::Utc::now() - chrono::Duration::days(UNUSED_DAYS);
+            let old: Vec<_> = crate::programs::installed()
+                .into_iter()
+                .filter(|p| p.last_used.is_some_and(|at| at < since))
+                .collect();
+            (!old.is_empty()).then(|| {
+                (
+                    old.len(),
+                    old.iter().filter_map(|p| p.estimated_bytes).sum::<u64>(),
+                )
+            })
+        });
         let docker = s.spawn(|| {
             crate::docker::installed()
                 .then(|| crate::docker::report(&crate::Task::new()))
@@ -784,6 +820,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             upgrade_leftovers: upgrade_leftovers.join().unwrap_or_default(),
             schedule_off: schedule_off.join().unwrap_or_default(),
             local_snapshots: local_snapshots.join().unwrap_or_default(),
+            unused_programs: unused_programs.join().unwrap_or_default(),
         }
     });
     rules(&facts)

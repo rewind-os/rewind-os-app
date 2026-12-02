@@ -134,3 +134,7 @@ What Rewind OS did, and what it keeps, in plain sight.
 - [x] R6.3 See the files a cleanup category would remove before cleaning, largest first, found exactly as cleaning finds them (`clean show <id>`, "See the files" in the app, `f` in the terminal interface)
 - [x] R6.4 MCP sessions logged (stderr, which clients keep, and `mcp.log` in the data folder): limits, the client that connected, each tool call with its arguments, outcome and time; `rewind-os-cli mcp --log`; changes an assistant made are marked in the activity record
 - [x] R6.5 Folders the person keeps are never offered as leftovers again, until offered again ("Keep" in the app, `i`/`I` in the terminal interface, `leftovers --keep/--unkeep/--kept`)
+
+## R7 — What you use
+
+- [x] R7.1 When each program was last opened (Windows' UserAssist, Spotlight on macOS; unknown, never "never", where the system does not record it): shown with each program, a "least recently opened" order, and Home names those not opened in a year when they take 1 GB or more

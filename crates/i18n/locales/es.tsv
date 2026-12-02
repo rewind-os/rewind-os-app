@@ -1231,3 +1231,7 @@ They hold space macOS shows as System Data. Deleting them frees it; your backups
 Deleting Time Machine's local snapshots	Eliminando las instantáneas locales de Time Machine
 Deleting snapshots needs administrator rights.	Eliminar instantáneas necesita permisos de administrador.
 Deleted Time Machine's local snapshots	Eliminó las instantáneas locales de Time Machine
+Least recently opened	Abiertos hace más tiempo
+Last opened	Abierto por última vez
+{n} programs you have not opened in a year take {size}	{n} programas que no has abierto en un año ocupan {size}
+Uninstall the ones you no longer need with their own uninstaller.	Desinstala los que ya no necesites con su propio desinstalador.

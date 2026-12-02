@@ -44,6 +44,7 @@ pub fn from_info(bundle: &Path, info_json: &str, scope: Scope) -> Option<Install
         installed_on: None,
         scope,
         manager: Some("App"),
+        last_used: crate::usage::mac_last_used(bundle),
     })
 }
 

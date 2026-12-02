@@ -5,7 +5,7 @@ use chrono::NaiveDate;
 use rewind_os_platform::registry::{self, Hive, Value};
 use serde::Serialize;
 use std::collections::HashSet;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const UNINSTALL: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
 const UNINSTALL_32: &str = r"SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
@@ -36,6 +36,9 @@ pub struct InstalledProgram {
     pub scope: Scope,
     /// The package manager that installed it, on Linux (`APT`, `Flatpak`…).
     pub manager: Option<&'static str>,
+    /// When it was last opened, where the system records it (`usage.rs`); unknown otherwise,
+    /// which never means "never".
+    pub last_used: Option<chrono::DateTime<chrono::Utc>>,
 }
 
 fn sources() -> [(Hive, &'static str, &'static str); 3] {
@@ -68,7 +71,30 @@ fn windows_installed() -> Vec<InstalledProgram> {
         .filter(|p| seen.insert((p.name.to_lowercase(), p.version.clone())))
         .collect();
     programs.sort_by_key(|p| p.name.to_lowercase());
+    let uses = crate::usage::windows_uses();
+    for p in &mut programs {
+        p.last_used = program_folder(p)
+            .and_then(|f| crate::usage::last_use_in(&f, &uses))
+            .or_else(|| crate::usage::last_use_named(&p.name, &uses));
+    }
     programs
+}
+
+/// The folder a Windows program lives in: its install location, or else the folder of its icon
+/// (usually its own program), never Windows' own folders.
+fn program_folder(p: &InstalledProgram) -> Option<PathBuf> {
+    let folder = p
+        .install_location
+        .clone()
+        .filter(|l| !l.as_os_str().is_empty())
+        .or_else(|| {
+            let icon = p.display_icon.as_deref()?;
+            let path = icon.split(',').next()?.trim().trim_matches('"');
+            PathBuf::from(path).parent().map(Path::to_path_buf)
+        })?;
+    let lower = folder.to_string_lossy().to_lowercase();
+    let windows = lower.contains(r"\windows") || lower.ends_with(r"\windows");
+    (!windows).then_some(folder)
 }
 
 fn read(hive: Hive, base: &str, tag: &str, sub: &str) -> Option<InstalledProgram> {
@@ -114,6 +140,7 @@ fn read(hive: Hive, base: &str, tag: &str, sub: &str) -> Option<InstalledProgram
             Scope::Machine
         },
         manager: None,
+        last_used: None,
     })
 }
 

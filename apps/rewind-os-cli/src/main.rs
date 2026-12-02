@@ -1374,11 +1374,17 @@ fn print_human(response: &Response, top: usize) {
         Response::Programs(programs) => {
             for p in programs {
                 let size = p.estimated_bytes.map(bytes).unwrap_or_default();
+                // When it was last opened, where the system records it; blank when unknown.
+                let opened = p
+                    .last_used
+                    .map(rewind_os_engine::format::local_date)
+                    .unwrap_or_default();
                 println!(
-                    "{:<50} {:<18} {:>10}  {}",
+                    "{:<50} {:<18} {:>10}  {:<10}  {}",
                     p.name,
                     p.version.as_deref().unwrap_or(""),
                     size,
+                    opened,
                     p.publisher.as_deref().unwrap_or("")
                 );
             }

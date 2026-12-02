@@ -41,6 +41,7 @@ pub mod task;
 pub mod tweaks;
 pub mod update;
 pub mod upgrade;
+pub mod usage;
 pub mod vdisks;
 mod walk;
 

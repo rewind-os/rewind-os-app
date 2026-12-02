@@ -106,6 +106,7 @@ impl State {
                             | Action::RestorePoints
                             | Action::Maintenance => tr("Review"),
                             Action::Schedule => tr("Set up"),
+                            Action::UnusedPrograms => tr("Review"),
                         };
                         let button = if r.level == Level::Tip {
                             widgets::row_button(ui, label, true)
@@ -178,6 +179,10 @@ impl State {
                 Action::PowerPlan => shared.goto = Some(Page::Processes),
                 Action::VirtualDisks => shared.goto = Some(Page::VirtualDisks),
                 Action::Schedule => shared.goto = Some(Page::Cleanup),
+                Action::UnusedPrograms => {
+                    shared.programs_by_use = true;
+                    shared.goto = Some(Page::Programs);
+                }
                 Action::RestorePoints | Action::Maintenance => {
                     shared.goto = Some(Page::Maintenance)
                 }

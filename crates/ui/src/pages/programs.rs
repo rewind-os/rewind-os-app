@@ -15,6 +15,7 @@ enum Sort {
     Name,
     Size,
     Date,
+    Unused,
 }
 
 #[derive(Default)]
@@ -44,6 +45,9 @@ impl State {
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        if std::mem::take(&mut shared.programs_by_use) {
+            self.sort = Sort::Unused;
+        }
         let ctx = ui.ctx().clone();
         let t = theme::current(&ctx);
         if !self.started {
@@ -116,6 +120,7 @@ impl State {
             ui.selectable_value(&mut self.sort, Sort::Name, tr("Name"));
             ui.selectable_value(&mut self.sort, Sort::Size, tr("Size"));
             ui.selectable_value(&mut self.sort, Sort::Date, tr("Install date"));
+            ui.selectable_value(&mut self.sort, Sort::Unused, tr("Least recently opened"));
         });
         ui.add_space(t.gap);
         if self.job.is_some() {
@@ -139,6 +144,8 @@ impl State {
             Sort::Name => {}
             Sort::Size => shown.sort_by_key(|p| std::cmp::Reverse(p.estimated_bytes.unwrap_or(0))),
             Sort::Date => shown.sort_by_key(|p| std::cmp::Reverse(p.installed_on)),
+            // Least recently opened first; programs whose last use is unknown at the end.
+            Sort::Unused => shown.sort_by_key(|p| (p.last_used.is_none(), p.last_used)),
         }
         let declared: u64 = shown.iter().filter_map(|p| p.estimated_bytes).sum();
         let recent_since = chrono::Local::now().date_naive() - chrono::Days::new(30);
@@ -299,6 +306,13 @@ fn details(
     }
     if let Some(date) = program.installed_on {
         widgets::detail_field(ui, tr("Installed on"), date.format("%Y-%m-%d").to_string());
+    }
+    if let Some(at) = program.last_used {
+        widgets::detail_field(
+            ui,
+            tr("Last opened"),
+            rewind_os_engine::format::local_date(at),
+        );
     }
     if let Some(manager) = program.manager {
         widgets::detail_field(ui, tr("Installed with"), manager);

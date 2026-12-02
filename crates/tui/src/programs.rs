@@ -24,6 +24,7 @@ pub enum Sort {
     Name,
     Size,
     Date,
+    Unused,
 }
 
 #[derive(Default)]
@@ -64,6 +65,8 @@ impl State {
             Sort::Name => {}
             Sort::Size => shown.sort_by_key(|p| std::cmp::Reverse(p.estimated_bytes.unwrap_or(0))),
             Sort::Date => shown.sort_by_key(|p| std::cmp::Reverse(p.installed_on)),
+            // Least recently opened first; programs whose last use is unknown at the end.
+            Sort::Unused => shown.sort_by_key(|p| (p.last_used.is_none(), p.last_used)),
         }
         shown
     }
@@ -112,7 +115,8 @@ impl State {
                 self.sort = match self.sort {
                     Sort::Name => Sort::Size,
                     Sort::Size => Sort::Date,
-                    Sort::Date => Sort::Name,
+                    Sort::Date => Sort::Unused,
+                    Sort::Unused => Sort::Name,
                 };
                 self.cursor = 0;
             }
@@ -173,6 +177,7 @@ impl State {
             Sort::Name => tr("Name"),
             Sort::Size => tr("Size"),
             Sort::Date => tr("Install date"),
+            Sort::Unused => tr("Least recently opened"),
         };
         let mut top = Vec::new();
         match &self.programs {
@@ -251,6 +256,12 @@ impl State {
                 lines.push(field(
                     tr("Installed on"),
                     &date.format("%Y-%m-%d").to_string(),
+                ));
+            }
+            if let Some(at) = p.last_used {
+                lines.push(field(
+                    tr("Last opened"),
+                    &rewind_os_engine::format::local_date(at),
                 ));
             }
             if let Some(manager) = p.manager {

@@ -379,6 +379,8 @@ pub struct App {
     page: Page,
     /// The page last open in each group, so going back to a group returns to it.
     last: [Option<Page>; 4],
+    /// The window was checked against the screen's size.
+    fitted: bool,
     overview: pages::overview::State,
     analyzer: pages::analyzer::State,
     duplicates: pages::duplicates::State,
@@ -424,6 +426,7 @@ impl App {
             },
             page,
             last: Default::default(),
+            fitted: false,
             overview,
             analyzer: Default::default(),
             duplicates: Default::default(),
@@ -601,9 +604,46 @@ impl App {
     }
 }
 
+impl App {
+    /// Once, as soon as the screen's size is known: a window larger than the screen (a small
+    /// laptop, or a size kept from a larger monitor) is fitted to it and centred.
+    fn fit_to_screen(&mut self, ctx: &egui::Context) {
+        if self.fitted {
+            return;
+        }
+        // Wayland does not tell where the window is, only its size: the area drawn on.
+        let (monitor, inner) = ctx.input(|i| {
+            (
+                i.viewport().monitor_size,
+                i.viewport().inner_rect.unwrap_or(i.content_rect()),
+            )
+        });
+        let Some(monitor) = monitor else {
+            return;
+        };
+        self.fitted = true;
+        let room = monitor * 0.92;
+        if inner.width() <= room.x && inner.height() <= room.y {
+            return;
+        }
+        let size = egui::vec2(inner.width().min(room.x), inner.height().min(room.y));
+        ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(size));
+        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(
+            (monitor.x - size.x) / 2.0,
+            (monitor.y - size.y) / 2.0,
+        )));
+    }
+}
+
 impl eframe::App for App {
+    /// Only the window's size and place are kept between runs, never the interface's state.
+    fn persist_egui_memory(&self) -> bool {
+        false
+    }
+
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.fit_to_screen(&ctx);
         let t = theme::current(&ctx);
         self.poll_relaunch(&ctx);
         self.overview.poll(&ctx, &mut self.shared);

@@ -24,10 +24,12 @@ pub fn run() -> eframe::Result {
             egui::ViewportBuilder::default()
                 .with_title("Rewind OS")
                 .with_app_id(APP_ID)
-                .with_inner_size([1200.0, 780.0])
+                // The first time; then the size and place it was closed with (`persist_window`).
+                .with_inner_size([1360.0, 880.0])
                 .with_min_inner_size([760.0, 520.0])
                 .with_icon(icon()),
         ),
+        persist_window: true,
         ..Default::default()
     };
     eframe::run_native(

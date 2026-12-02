@@ -250,7 +250,7 @@ impl State {
                         format!("{:<12}", rewind_os_engine::format::local_date(e.at)),
                         style::muted(),
                     ),
-                    Span::raw(tr(e.label())),
+                    Span::raw(activity_label(e)),
                     Span::styled(
                         e.freed
                             .filter(|b| *b > 0)
@@ -308,4 +308,14 @@ fn trend_text(trend: &rewind_os_engine::space::Trend) -> Option<(String, bool)> 
         None => trf("Loses {size} of free space a week", &[("size", &size)]),
     };
     Some((text, weeks.is_some_and(|w| w <= 9)))
+}
+
+/// An activity entry's label, saying when an assistant asked for it.
+fn activity_label(e: &rewind_os_engine::activity::Entry) -> String {
+    let mut text = tr(e.label()).to_owned();
+    if e.by_assistant() {
+        text.push_str(" · ");
+        text.push_str(tr("by an assistant"));
+    }
+    text
 }

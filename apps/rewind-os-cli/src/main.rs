@@ -158,6 +158,9 @@ enum Command {
     /// Docker's build cache and images without a name.
     #[command(subcommand)]
     Docker(Docker),
+    /// Time Machine's local snapshots on the startup disk (macOS).
+    #[command(subcommand)]
+    Snapshots(Snapshots),
     /// What the last Windows feature update left (Windows.old and its working folders).
     #[command(subcommand)]
     Upgrade(Upgrade),
@@ -380,6 +383,17 @@ enum Upgrade {
 }
 
 #[derive(Subcommand)]
+enum Snapshots {
+    /// The local snapshots and when each was taken.
+    List,
+    /// Delete them (needs sudo; backups on the backup disk stay).
+    Clean {
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum Docker {
     /// What Docker keeps, and what can be made again.
     Report,
@@ -479,6 +493,7 @@ const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
     ("kernels", "kernels.list"),
     ("snaps", "snaps.list"),
     ("upgrade", "upgrade.report"),
+    ("snapshots", "snapshots.list"),
     ("restore", "restore.list"),
     ("power", "power.list"),
     ("boot", "boot.report"),
@@ -808,6 +823,11 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         }
         Command::Upgrade(Upgrade::Report) => Request::UpgradeReport,
         Command::Upgrade(Upgrade::Settings) => Request::UpgradeSettings,
+        Command::Snapshots(Snapshots::List) => Request::SnapshotsList,
+        Command::Snapshots(Snapshots::Clean { yes }) => {
+            confirm(yes)?;
+            Request::SnapshotsClean
+        }
         Command::Docker(Docker::Report) => Request::DockerReport,
         Command::Docker(Docker::Clean { yes }) => {
             confirm(yes)?;
@@ -2033,6 +2053,35 @@ fn print_human(response: &Response, top: usize) {
                     );
                 }
                 println!("\n{}", tr(UPGRADE_HOW));
+            }
+        }
+        Response::Snapshots(list) => {
+            if list.is_empty() {
+                println!(
+                    "{}",
+                    paint::good(tr("Time Machine keeps no local snapshots."))
+                );
+            }
+            for s in list {
+                println!(
+                    "{}  {}",
+                    s.taken
+                        .map(|t| t.format("%Y-%m-%d %H:%M").to_string())
+                        .unwrap_or_else(|| s.date.clone()),
+                    paint::muted(&s.name)
+                );
+            }
+        }
+        Response::SnapshotsDeleted(done) => {
+            println!(
+                "{}",
+                trf(
+                    "Deleted {n} local snapshots.",
+                    &[("n", &done.deleted.to_string())]
+                )
+            );
+            for (name, why) in &done.failed {
+                eprintln!("{}", paint::warn(format!("{name}: {why}")));
             }
         }
         Response::Docker(r) => {

@@ -357,3 +357,23 @@ fn the_scheduled_cleanup_is_suggested_only_while_off_and_junk_keeps_coming() {
     assert!(!advice(2 * GB, false), "it is on already");
     assert!(!advice(10 * 1024 * 1024, true), "too little to matter");
 }
+
+#[test]
+fn local_snapshots_are_named_only_when_the_drive_is_tight() {
+    let advice = |free_gb, n| {
+        rules(&Facts {
+            drives: vec![drive(500, free_gb)],
+            local_snapshots: n,
+            ..Facts::default()
+        })
+        .into_iter()
+        .any(|r| r.id == "local_snapshots")
+    };
+    assert!(advice(60, Some(12)));
+    assert!(
+        !advice(300, Some(12)),
+        "macOS frees them itself when it needs the space"
+    );
+    assert!(!advice(60, Some(0)));
+    assert!(!advice(60, None));
+}

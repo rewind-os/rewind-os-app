@@ -21,6 +21,8 @@ pub const ALLOWED: &[&str] = &[
     "snaps.clean",
     // Only a copy APT, dnf or zypper installed: `update::install` refuses any other way as root.
     "update.install",
+    // macOS: tmutil deletes local snapshots only with administrator rights.
+    "snapshots.clean",
 ];
 
 /// English reason; translate with `rewind_os_i18n::tr`.

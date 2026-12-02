@@ -93,3 +93,11 @@ starts, bring a window forward.
   Do not move the Linux release jobs to a newer runner without raising that floor on purpose.
   The release caches are keyed by runner: moving to 22.04 first failed because the arm64 job
   restored a 24.04 cache whose proc macros (`zvariant_derive`) needed glibc 2.39 to load.
+
+## CI: a macOS job cancelled before it starts
+
+With several pull requests running at once, a "macOS tests and smoke run" job sometimes ends
+as cancelled after 15 minutes with no step run (the API shows `steps: []`): it waited for a
+macOS runner that never came. The code was not run, so the check says nothing about it. Run
+the failed job again (`gh run rerun <run> --failed`) and merge only when every check is green;
+a cancelled macOS job is never a pass.

@@ -406,9 +406,8 @@ impl App {
                 self.duplicates.finished(purpose, outcome);
                 Vec::new()
             }
-            Purpose::Leftovers | Purpose::LeftoversTrash => {
-                self.leftovers.finished(purpose, outcome);
-                Vec::new()
+            Purpose::Leftovers | Purpose::LeftoversTrash | Purpose::Keep => {
+                self.leftovers.finished(purpose, outcome)
             }
             Purpose::BuildFolders | Purpose::BuildClean => {
                 self.build_folders.finished(purpose, outcome);

@@ -128,3 +128,34 @@ fn a_tool_on_the_path_keeps_its_folder() -> Result {
     assert_only_the_abandoned_one(&offered, &["Qvtool"]);
     Ok(())
 }
+
+/// A folder the person kept is not offered again, until it is offered again.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_kept_folder_is_not_offered_until_it_is_offered_again() -> Result {
+    let home = tempfile::tempdir()?;
+    let h = home.path();
+    let folder = h.join(".config/Zqxwvjk");
+    dir(&folder)?;
+    let cli = |args: &[&str]| -> Result<std::process::Output> {
+        Ok(Command::new(env!("CARGO_BIN_EXE_rewind-os-cli"))
+            .args(args)
+            .env("HOME", h)
+            .env_remove("XDG_CONFIG_HOME")
+            .env_remove("XDG_DATA_HOME")
+            .output()?)
+    };
+    let path = folder.display().to_string();
+    assert!(offered(&[("HOME", h)])?.iter().any(|n| n == "Zqxwvjk"));
+
+    assert!(cli(&["leftovers", "--keep", &path])?.status.success());
+    assert!(!offered(&[("HOME", h)])?.iter().any(|n| n == "Zqxwvjk"));
+    let kept = String::from_utf8(cli(&["leftovers", "--kept"])?.stdout)?;
+    assert!(kept.contains(&path), "{kept}");
+    // The folder itself is untouched.
+    assert!(folder.is_dir());
+
+    assert!(cli(&["leftovers", "--unkeep", &path])?.status.success());
+    assert!(offered(&[("HOME", h)])?.iter().any(|n| n == "Zqxwvjk"));
+    Ok(())
+}

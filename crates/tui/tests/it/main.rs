@@ -780,6 +780,59 @@ fn a_virtual_disk_is_compacted_only_as_administrator_with_docker_closed_and_afte
 }
 
 #[test]
+fn a_kept_folder_leaves_the_list_and_the_kept_list_offers_it_again() {
+    use rewind_os_engine::leftovers::{Confidence, Leftover, Location};
+    let item = |path: &str| Leftover {
+        path: PathBuf::from(path),
+        location: Location::UserConfig,
+        bytes: 10,
+        files: 1,
+        last_change: None,
+        confidence: Confidence::High,
+    };
+    let mut app = App::new(PathBuf::from("."));
+    app.leftovers.finished(
+        Purpose::Leftovers,
+        Ok(Response::Leftovers(vec![
+            item("/a/portable"),
+            item("/a/old"),
+        ])),
+    );
+    let jobs = Jobs::default();
+    let effects = app.leftovers.key(key(KeyCode::Char('i')), &jobs);
+    match runs(&effects, Purpose::Keep) {
+        Some(Request::LeftoversKeep { path }) => assert_eq!(path, &PathBuf::from("/a/portable")),
+        other => panic!("expected keeping, got {other:?}"),
+    }
+    // The cursor moved before the answer came: the kept folder still is the one that goes.
+    app.leftovers.key(key(KeyCode::Down), &jobs);
+    app.leftovers.finished(
+        Purpose::Keep,
+        Ok(Response::Done("Kept; it is not offered again")),
+    );
+    let left: Vec<PathBuf> = app
+        .leftovers
+        .found
+        .iter()
+        .flatten()
+        .map(|l| l.path.clone())
+        .collect();
+    assert_eq!(left, [PathBuf::from("/a/old")]);
+
+    let kept = vec![rewind_os_engine::kept::Kept {
+        path: PathBuf::from("/a/portable"),
+        at: chrono::Utc::now(),
+    }];
+    app.leftovers
+        .finished(Purpose::Keep, Ok(Response::Kept(kept)));
+    let effects = app.leftovers.key(key(KeyCode::Enter), &jobs);
+    match runs(&effects, Purpose::Keep) {
+        Some(Request::LeftoversUnkeep { path }) => assert_eq!(path, &PathBuf::from("/a/portable")),
+        other => panic!("expected offering again, got {other:?}"),
+    }
+}
+
+#[test]
 fn an_update_is_installed_only_after_asking_and_only_where_the_copy_can_take_it() {
     use rewind_os_engine::update::{Release, Status, Way};
     let status = |way| Status {

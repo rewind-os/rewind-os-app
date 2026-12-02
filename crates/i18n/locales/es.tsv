@@ -1196,6 +1196,20 @@ This copy does not run from an app in a folder like Applications; download the n
 No assistant has connected yet.	Aún no se ha conectado ningún asistente.
 by an assistant	por un asistente
 A copy of Rewind OS an earlier update left (Rewind OS.app.old) could not be removed; move it to the Trash and update again.	No se pudo quitar una copia de Rewind OS que dejó una actualización anterior (Rewind OS.app.old); muévela a la Papelera y vuelve a actualizar.
+Kept; it is not offered again	Se conserva; no se vuelve a ofrecer
+It is offered again	Se vuelve a ofrecer
+Kept a folder out of the leftovers	Conservó una carpeta fuera de los restos
+Showed a kept folder again	Volvió a mostrar una carpeta conservada
+No folder is kept.	No hay ninguna carpeta conservada.
+Kept folders ({n})	Carpetas conservadas ({n})
+You told Rewind OS to keep these; the search does not offer them.	Le pediste a Rewind OS que conservara estas; la búsqueda no las ofrece.
+Offer again	Volver a ofrecer
+Keep	Conservar
+Not a leftover: never offer it again. You can offer it again from Kept folders.	No es un resto: no volver a ofrecerla. Puedes volver a ofrecerla desde Carpetas conservadas.
+{path} is kept and not offered again.	{path} se conserva y no se vuelve a ofrecer.
+It is offered again from the next search.	Se vuelve a ofrecer desde la próxima búsqueda.
+Kept folders	Carpetas conservadas
+Changed the check for new versions	Cambió la comprobación de versiones nuevas
 The installer of Rewind OS {version} was started. Quit with q so it can replace the programs.	Se inició el instalador de Rewind OS {version}. Sal con q para que pueda reemplazar los programas.
 Rewind OS {version} is installed. Quit with q and start it again to use it.	Rewind OS {version} está instalado. Sal con q y vuelve a abrirlo para usarlo.
 New version {version} · U to update	Versión nueva {version} · U para actualizar

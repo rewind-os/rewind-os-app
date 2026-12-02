@@ -30,6 +30,11 @@ pub struct State {
     pub cursor: usize,
     pub confirming: bool,
     pub note: Option<(String, bool)>,
+    /// The kept folders, shown over the list after `K`, with their own cursor.
+    pub kept: Option<Vec<rewind_os_engine::kept::Kept>>,
+    pub kept_cursor: usize,
+    /// The folder being kept, taken out of the list when the engine says it is done.
+    keeping: Option<PathBuf>,
     started: bool,
 }
 
@@ -88,10 +93,32 @@ impl State {
     }
 
     pub fn captures_keys(&self) -> bool {
-        self.filter.editing || self.confirming
+        self.filter.editing || self.confirming || self.kept.is_some()
     }
 
     pub fn key(&mut self, key: KeyEvent, jobs: &Jobs) -> Vec<Effect> {
+        if let Some(kept) = &self.kept {
+            if let Some(cursor) = list::moved(key.code, self.kept_cursor, kept.len()) {
+                self.kept_cursor = cursor;
+                return Vec::new();
+            }
+            return match key.code {
+                KeyCode::Esc | KeyCode::Char('I') | KeyCode::Char('q') => {
+                    self.kept = None;
+                    Vec::new()
+                }
+                KeyCode::Enter => match kept.get(self.kept_cursor) {
+                    Some(k) => vec![Effect::Run(
+                        Purpose::Keep,
+                        Request::LeftoversUnkeep {
+                            path: k.path.clone(),
+                        },
+                    )],
+                    None => Vec::new(),
+                },
+                _ => Vec::new(),
+            };
+        }
         if self.confirming {
             return match dialog::answer(key) {
                 Some(true) => {
@@ -156,6 +183,17 @@ impl State {
                     .collect();
             }
             KeyCode::Char('n') => self.selected.clear(),
+            // Not a leftover: never offered again (`I` lists them and offers one again). Not `k`,
+            // which moves up as in vi.
+            KeyCode::Char('i') => {
+                if let Some(path) = self.shown().get(self.cursor).map(|l| l.path.clone()) {
+                    self.keeping = Some(path.clone());
+                    return vec![Effect::Run(Purpose::Keep, Request::LeftoversKeep { path })];
+                }
+            }
+            KeyCode::Char('I') => {
+                return vec![Effect::Run(Purpose::Keep, Request::LeftoversKept)];
+            }
             KeyCode::Enter => {
                 if self.chosen().0.is_empty() {
                     self.note = Some((tr("Pick at least one folder with Space.").to_owned(), true));
@@ -168,8 +206,27 @@ impl State {
         Vec::new()
     }
 
-    pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) {
+    pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) -> Vec<Effect> {
         match (purpose, outcome) {
+            (Purpose::Keep, Ok(Response::Kept(list))) => {
+                self.kept_cursor = self.kept_cursor.min(list.len().saturating_sub(1));
+                self.kept = Some(list);
+            }
+            (Purpose::Keep, Ok(Response::Done(message))) => {
+                if self.kept.is_some() {
+                    // Offered again: the list of kept folders is read again.
+                    self.note = Some((tr(message).to_owned(), false));
+                    return vec![Effect::Run(Purpose::Keep, Request::LeftoversKept)];
+                }
+                if let Some(path) = self.keeping.take()
+                    && let Some(found) = &mut self.found
+                {
+                    found.retain(|l| l.path != path);
+                    self.selected.remove(&path);
+                }
+                self.cursor = self.cursor.min(self.shown().len().saturating_sub(1));
+                self.note = Some((tr(message).to_owned(), false));
+            }
             (Purpose::Leftovers, Ok(Response::Leftovers(found))) => {
                 self.found = Some(found);
                 self.selected.clear();
@@ -186,6 +243,7 @@ impl State {
             (_, Err(err)) => self.note = Some((err, true)),
             _ => {}
         }
+        Vec::new()
     }
 
     pub fn hints(&self, jobs: &Jobs) -> Vec<(&'static str, &'static str)> {
@@ -203,6 +261,8 @@ impl State {
             ("a", tr("Likely unused")),
             ("Enter", tr("Move to recycle bin")),
             ("c", tr("Show")),
+            ("i", tr("Keep")),
+            ("I", tr("Kept folders")),
             ("/", tr("Filter")),
             ("r", tr("Search again")),
         ]
@@ -308,6 +368,9 @@ impl State {
             let mut state = TableState::default().with_selected(Some(self.cursor));
             list::render(frame, table, list_area, &mut state, 0);
         }
+        if let Some(kept) = &self.kept {
+            draw_kept(frame, area, kept, self.kept_cursor);
+        }
         if self.confirming {
             let body = vec![Line::from(trf(
                 "{n} items ({size}) will be moved to the recycle bin. You can restore them from there.",
@@ -325,4 +388,38 @@ impl State {
             );
         }
     }
+}
+
+/// The folders the person kept, over the list; Enter offers the one under the cursor again.
+fn draw_kept(frame: &mut Frame, area: Rect, kept: &[rewind_os_engine::kept::Kept], cursor: usize) {
+    use ratatui::layout::Flex;
+    let [middle] = Layout::vertical([Constraint::Percentage(70)])
+        .flex(Flex::Center)
+        .areas(area);
+    let [dialog] = Layout::horizontal([Constraint::Percentage(85)])
+        .flex(Flex::Center)
+        .areas(middle);
+    frame.render_widget(ratatui::widgets::Clear, dialog);
+    let block = Block::bordered().title(Span::styled(tr("Kept folders"), style::heading()));
+    if kept.is_empty() {
+        frame.render_widget(
+            Paragraph::new(Line::styled(tr("No folder is kept."), style::muted())).block(block),
+            dialog,
+        );
+        return;
+    }
+    let rows = kept.iter().map(|k| {
+        Row::new(vec![
+            Line::styled(rewind_os_engine::format::local_date(k.at), style::muted()),
+            Line::from(k.path.display().to_string()),
+        ])
+    });
+    let table = Table::new(rows, [Constraint::Length(12), Constraint::Fill(1)])
+        .row_highlight_style(style::selected())
+        .block(block.title_bottom(Line::styled(
+            format!(" Enter {} · Esc {} ", tr("Offer again"), tr("Close")),
+            style::muted(),
+        )));
+    let mut state = TableState::default().with_selected(Some(cursor));
+    frame.render_stateful_widget(table, dialog, &mut state);
 }

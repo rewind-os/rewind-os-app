@@ -133,3 +133,4 @@ What Rewind OS did, and what it keeps, in plain sight.
 - [x] R6.2 Put back what Rewind OS moved to the recycle bin (Windows and Linux), from the activity record: the newest copy of each item goes back to its place, never over something that is there again, and what came back no longer counts as freed
 - [x] R6.3 See the files a cleanup category would remove before cleaning, largest first, found exactly as cleaning finds them (`clean show <id>`, "See the files" in the app, `f` in the terminal interface)
 - [x] R6.4 MCP sessions logged (stderr, which clients keep, and `mcp.log` in the data folder): limits, the client that connected, each tool call with its arguments, outcome and time; `rewind-os-cli mcp --log`; changes an assistant made are marked in the activity record
+- [x] R6.5 Folders the person keeps are never offered as leftovers again, until offered again ("Keep" in the app, `i`/`I` in the terminal interface, `leftovers --keep/--unkeep/--kept`)

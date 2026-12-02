@@ -16,6 +16,7 @@ pub mod empty;
 pub mod format;
 pub mod history;
 pub mod icons;
+pub mod kept;
 pub mod kernels;
 pub mod leftovers;
 pub mod macapps;
@@ -238,7 +239,8 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec::new(
         "update.auto",
         "Turn the check for a newer version at start on or off",
-    ),
+    )
+    .changes(),
     ToolSpec::new(
         "update.install",
         "Download the newer version, check that the Rewind OS project signed it, and install it (the MSI or a portable copy)",
@@ -404,6 +406,20 @@ pub const TOOLS: &[ToolSpec] = &[
     )
     .changes()
     .only(WINDOWS_LINUX),
+    ToolSpec::new(
+        "leftovers.kept",
+        "The folders the person told Rewind OS to keep, which the leftovers search leaves out",
+    ),
+    ToolSpec::new(
+        "leftovers.keep",
+        "Keep a folder the leftovers search offered: it is not offered again until shown again",
+    )
+    .changes(),
+    ToolSpec::new(
+        "leftovers.unkeep",
+        "Show a kept folder in the leftovers search again",
+    )
+    .changes(),
     ToolSpec::new(
         "upgrade.report",
         "Measure what the last Windows feature update left on the system drive (Windows.old and its working folders)",
@@ -646,6 +662,12 @@ pub enum Request {
     /// `at` as `activity.list` gave it.
     #[serde(rename = "activity.undo")]
     ActivityUndo { at: chrono::DateTime<chrono::Utc> },
+    #[serde(rename = "leftovers.kept")]
+    LeftoversKept,
+    #[serde(rename = "leftovers.keep")]
+    LeftoversKeep { path: PathBuf },
+    #[serde(rename = "leftovers.unkeep")]
+    LeftoversUnkeep { path: PathBuf },
     #[serde(rename = "upgrade.report")]
     UpgradeReport,
     #[serde(rename = "upgrade.settings")]
@@ -703,6 +725,7 @@ pub enum Response {
     Activity(activity::Report),
     Undone(activity::Undone),
     Upgrade(upgrade::Report),
+    Kept(Vec<kept::Kept>),
     Docker(docker::Report),
     DockerCleaned(docker::Cleaned),
     Snaps(snaps::Report),
@@ -920,6 +943,15 @@ impl Engine {
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
             Request::ActivityList => Ok(Response::Activity(activity::report())),
             Request::ActivityUndo { at } => activity::undo(at).map(Response::Undone),
+            Request::LeftoversKept => Ok(Response::Kept(kept::list())),
+            Request::LeftoversKeep { path } => {
+                kept::keep(&path)?;
+                Ok(Response::Done("Kept; it is not offered again"))
+            }
+            Request::LeftoversUnkeep { path } => {
+                kept::unkeep(&path)?;
+                Ok(Response::Done("It is offered again"))
+            }
             Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
             Request::UpgradeSettings => {
                 upgrade::open_settings()?;
@@ -1007,6 +1039,9 @@ impl Request {
             Request::KernelsClean { .. } => "kernels.clean",
             Request::ActivityList => "activity.list",
             Request::ActivityUndo { .. } => "activity.undo",
+            Request::LeftoversKept => "leftovers.kept",
+            Request::LeftoversKeep { .. } => "leftovers.keep",
+            Request::LeftoversUnkeep { .. } => "leftovers.unkeep",
             Request::UpgradeReport => "upgrade.report",
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",

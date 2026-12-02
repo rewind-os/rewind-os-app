@@ -27,6 +27,7 @@ pub enum Purpose {
     DuplicatesTrash,
     Leftovers,
     LeftoversTrash,
+    Keep,
     BuildFolders,
     BuildClean,
     Processes,

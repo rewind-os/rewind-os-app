@@ -878,6 +878,9 @@ pub fn find(task: &Task) -> Vec<Leftover> {
         );
     }
     task.set_stage("Measuring candidate folders");
+    // What the person kept is never offered again (nor measured).
+    let kept = crate::kept::list();
+    candidates.retain(|(path, _)| !crate::kept::is_kept(&kept, path));
     let now = SystemTime::now();
     let mut found: Vec<Leftover> = candidates
         .into_par_iter()

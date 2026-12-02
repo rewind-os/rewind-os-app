@@ -95,6 +95,19 @@ impl Group {
     fn index(self) -> usize {
         self as usize
     }
+
+    /// Whether this system has any page of the group; the rail leaves the others out.
+    fn shown(self) -> bool {
+        self.pages().iter().any(|p| p.available())
+    }
+
+    /// The page the group opens: the one last used in it, or its first page this system has.
+    /// Never a page of another system, even when it is the group's first.
+    fn landing(self, last: Option<Page>) -> Page {
+        last.filter(|p| p.available() && self.pages().contains(p))
+            .or_else(|| self.pages().iter().copied().find(|p| p.available()))
+            .unwrap_or(Page::Overview)
+    }
 }
 
 impl Page {
@@ -127,11 +140,18 @@ impl Page {
             Page::Programs => &["programs.list"],
             Page::Startup => &["startup.list"],
             Page::Lighten => &["tweaks.list"],
+            // Every card of the page: it shows when one of them works here.
             Page::Maintenance => &[
                 "maintenance.analyze_component_store",
+                "maintenance.hibernation",
                 "maintenance.journal_usage",
+                "restore.list",
+                "drivers.list",
+                "upgrade.report",
+                "kernels.list",
+                "snaps.list",
             ],
-            Page::Disks => &["disk.health"],
+            Page::Disks => &["disk.health", "battery.health"],
             Page::Processes => &["processes.list"],
         }
     }
@@ -140,6 +160,8 @@ impl Page {
         self.tools()
             .iter()
             .any(|id| rewind_os_engine::tool(id).is_some_and(|t| t.available()))
+            // Docker's card is there wherever Docker is installed.
+            || (self == Page::Maintenance && rewind_os_engine::docker::installed())
     }
 
     pub fn title(self) -> &'static str {
@@ -451,15 +473,13 @@ impl App {
             }
             ui.add_space(18.0);
             ui.spacing_mut().item_spacing.y = 6.0;
-            for group in Group::ALL {
+            // A group with nothing for this system is left out.
+            for group in Group::ALL.into_iter().filter(|g| g.shown()) {
                 let response =
                     widgets::rail_item(ui, group.glyph(), tr(group.short()), group == current)
                         .on_hover_text(tr(group.title()));
                 if response.clicked() && group != current {
-                    self.page = self.last[group.index()]
-                        .or_else(|| group.pages().iter().copied().find(|p| p.available()))
-                        .or_else(|| group.pages().first().copied())
-                        .unwrap_or(Page::Overview);
+                    self.page = group.landing(self.last[group.index()]);
                 }
             }
         });
@@ -616,7 +636,7 @@ impl eframe::App for App {
             )
             .show(ui, |ui| self.rail(ui));
         egui::Panel::left("navigation")
-            .exact_size(212.0)
+            .exact_size(236.0)
             .resizable(false)
             .show_separator_line(false)
             .frame(
@@ -664,5 +684,26 @@ impl eframe::App for App {
         crate::title_bar::resize_edges(&ctx);
         let busy = self.busy();
         self.devtools.frame(&ctx, busy);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_group_never_opens_a_page_this_system_does_not_have() {
+        for group in Group::ALL {
+            // Whatever was last used, including a page of another system.
+            let lasts = std::iter::once(None).chain(group.pages().iter().copied().map(Some));
+            for last in lasts {
+                let page = group.landing(last);
+                assert!(page.available(), "{group:?} opened {page:?}");
+            }
+            // A group the rail shows opens one of its own pages.
+            if group.shown() {
+                assert!(group.pages().contains(&group.landing(None)), "{group:?}");
+            }
+        }
     }
 }

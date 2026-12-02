@@ -45,7 +45,9 @@ impl State {
     pub fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
         let ctx = ui.ctx().clone();
         let t = theme::current(&ctx);
-        if self.report.is_none() && self.report_job.is_none() {
+        // Where drives do not report their health (macOS), the page shows the battery only.
+        let drives_here = rewind_os_engine::tool("disk.health").is_some_and(|t| t.available());
+        if drives_here && self.report.is_none() && self.report_job.is_none() {
             self.report_job = Some(Job::start(&ctx, &shared.engine, Request::DiskHealth));
         }
         if self.batteries.is_none() && self.battery_job.is_none() {
@@ -92,6 +94,25 @@ impl State {
                 }
             },
         );
+        if !drives_here {
+            egui::ScrollArea::vertical()
+                .auto_shrink([false; 2])
+                .show(ui, |ui| match &self.batteries {
+                    None => {
+                        ui.spinner();
+                    }
+                    Some(list) if list.is_empty() => {
+                        ui.label(tr("This computer has no battery."));
+                    }
+                    Some(list) => {
+                        for b in list {
+                            battery(ui, b);
+                            ui.add_space(t.gap);
+                        }
+                    }
+                });
+            return;
+        }
         let report = match &self.report {
             None => {
                 ui.spinner();

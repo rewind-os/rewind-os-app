@@ -362,13 +362,23 @@ pub fn nav_item(
         egui::vec2(16.0, 16.0),
     );
     crate::glyphs::paint(ui.painter(), icon, glyph, color);
-    ui.painter().text(
-        rect.left_center() + egui::vec2(40.0, 0.0),
-        egui::Align2::LEFT_CENTER,
-        label,
-        theme::semibold(14.0),
-        color,
+    // One line that ends in "…" when the name does not fit (long translations, wider fonts);
+    // the whole name shows on hover.
+    let room = (rect.width() - 48.0).max(0.0);
+    let mut job = egui::text::LayoutJob::single_section(
+        label.to_owned(),
+        egui::TextFormat::simple(theme::semibold(14.0), color),
     );
+    job.wrap = egui::text::TextWrapping::truncate_at_width(room);
+    let galley = ui.painter().layout_job(job);
+    let cut = galley.elided;
+    let at = egui::pos2(rect.left() + 40.0, rect.center().y - galley.size().y / 2.0);
+    ui.painter().galley(at, galley, color);
+    let response = if cut {
+        response.on_hover_text(label)
+    } else {
+        response
+    };
     let label = label.to_owned();
     response.widget_info(move || WidgetInfo::selected(Role::Tab, enabled, selected, &label));
     response

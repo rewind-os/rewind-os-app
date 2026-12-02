@@ -1210,3 +1210,11 @@ Not a leftover: never offer it again. You can offer it again from Kept folders.	
 It is offered again from the next search.	Se vuelve a ofrecer desde la próxima búsqueda.
 Kept folders	Carpetas conservadas
 Changed the check for new versions	Cambió la comprobación de versiones nuevas
+The installer of Rewind OS {version} was started. Quit with q so it can replace the programs.	Se inició el instalador de Rewind OS {version}. Sal con q para que pueda reemplazar los programas.
+Rewind OS {version} is installed. Quit with q and start it again to use it.	Rewind OS {version} está instalado. Sal con q y vuelve a abrirlo para usarlo.
+New version {version} · U to update	Versión nueva {version} · U para actualizar
+New version {version}	Versión nueva {version}
+Updating…	Actualizando…
+The system's package manager updates Rewind OS, and only Rewind OS, from the signed repository it was installed from. It asks for your password.	El gestor de paquetes del sistema actualiza Rewind OS, y solo Rewind OS, desde el repositorio firmado del que se instaló. Te pide la contraseña.
+Rewind OS downloads the new version from GitHub, checks that the Rewind OS project signed it, and installs it. If anything fails, this version stays.	Rewind OS descarga la versión nueva desde GitHub, comprueba que la firmó el proyecto Rewind OS y la instala. Si algo falla, se queda esta versión.
+Update Rewind OS to {version}?	¿Actualizar Rewind OS a {version}?

@@ -20,8 +20,12 @@ pub struct State {
     pub recommendations: Option<Vec<Recommendation>>,
     pub error: Option<String>,
     pub activity: Option<rewind_os_engine::activity::Report>,
-    /// What putting files back said, and whether it is an error.
+    /// What putting files back or updating said, and whether it is an error.
     pub note: Option<(String, bool)>,
+    /// Whether a newer version is out, and how this copy takes it.
+    pub update: Option<rewind_os_engine::update::Status>,
+    /// Updating is waiting for an answer.
+    pub confirming_update: bool,
 }
 
 /// Entries of the activity record shown on Home.
@@ -33,11 +37,47 @@ impl State {
             Effect::Run(Purpose::Overview, Request::SystemOverview),
             Effect::Run(Purpose::Recommendations, Request::Recommendations),
             Effect::Run(Purpose::Activity, Request::ActivityList),
+            // Remembered when offline; asks GitHub only if the check at start is on.
+            Effect::Run(Purpose::UpdateCheck, Request::UpdateCheck { now: false }),
         ]
     }
 
+    /// The newer version this copy can install itself, when one is out.
+    fn installable(&self) -> Option<&str> {
+        let status = self.update.as_ref().filter(|s| s.newer)?;
+        (status.way != rewind_os_engine::update::Way::Manual)
+            .then(|| status.latest.as_ref().map(|l| l.version.as_str()))
+            .flatten()
+    }
+
+    pub fn captures_keys(&self) -> bool {
+        self.confirming_update
+    }
+
     pub fn key(&mut self, key: KeyEvent) -> Vec<Effect> {
+        if self.confirming_update {
+            return match crate::dialog::answer(key) {
+                Some(true) => {
+                    self.confirming_update = false;
+                    self.note = None;
+                    // The terminal interface does not start itself again: it says so instead.
+                    vec![Effect::Run(
+                        Purpose::UpdateInstall,
+                        Request::UpdateInstall { restart: false },
+                    )]
+                }
+                Some(false) => {
+                    self.confirming_update = false;
+                    Vec::new()
+                }
+                None => Vec::new(),
+            };
+        }
         match key.code {
+            KeyCode::Char('U') if self.installable().is_some() => {
+                self.confirming_update = true;
+                Vec::new()
+            }
             KeyCode::Char('r') => self.load(),
             KeyCode::Char('u') => match self.undoable() {
                 Some(at) => vec![Effect::Run(Purpose::Undo, Request::ActivityUndo { at })],
@@ -54,6 +94,32 @@ impl State {
                 self.recommendations = Some(r)
             }
             (Purpose::Activity, Ok(Response::Activity(report))) => self.activity = Some(report),
+            (Purpose::UpdateCheck, Ok(Response::Update(status))) => self.update = Some(status),
+            // Offline, or the check failed: Home only leaves the notice out.
+            (Purpose::UpdateCheck, Err(_)) => {}
+            (Purpose::UpdateInstall, Ok(Response::UpdateInstalled(done))) => {
+                use rewind_os_engine::update::Way;
+                let text = match done.way {
+                    Way::Installer => trf(
+                        "The installer of Rewind OS {version} was started. Quit with q so it can replace the programs.",
+                        &[("version", &done.version)],
+                    ),
+                    _ => trf(
+                        "Rewind OS {version} is installed. Quit with q and start it again to use it.",
+                        &[("version", &done.version)],
+                    ),
+                };
+                self.note = Some((text, false));
+                if let Some(status) = &mut self.update {
+                    status.newer = false;
+                }
+            }
+            (Purpose::UpdateInstall, Err(err)) => {
+                self.note = Some((
+                    trf("The update was not installed: {error}", &[("error", &err)]),
+                    true,
+                ));
+            }
             (Purpose::Undo, Ok(Response::Undone(done))) => {
                 let mut text = trf(
                     "Put back {n} items where they were.",
@@ -92,7 +158,13 @@ impl State {
     }
 
     pub fn hints(&self) -> Vec<(&'static str, &'static str)> {
+        if self.confirming_update {
+            return vec![("y", tr("Update")), ("n", tr("Cancel"))];
+        }
         let mut hints = vec![("r", tr("Refresh"))];
+        if self.installable().is_some() {
+            hints.push(("U", tr("Update")));
+        }
         if self.undoable().is_some() {
             hints.push(("u", tr("Put back the last files sent to the recycle bin")));
         }
@@ -134,7 +206,27 @@ impl State {
                         style::muted(),
                     ),
                 ]);
-                frame.render_widget(Paragraph::new(line).block(block("This computer")), system);
+                let mut computer = block("This computer");
+                // A newer version, in the corner of the first box: what it is and how to take it.
+                if let Some(status) = self.update.as_ref().filter(|s| s.newer)
+                    && let Some(latest) = &status.latest
+                {
+                    let text = if jobs.running(Purpose::UpdateInstall).is_some() {
+                        tr("Updating…").to_owned()
+                    } else if self.installable().is_some() {
+                        trf(
+                            "New version {version} · U to update",
+                            &[("version", &latest.version)],
+                        )
+                    } else {
+                        trf("New version {version}", &[("version", &latest.version)])
+                    };
+                    computer = computer.title_top(
+                        Line::from(Span::styled(format!(" {text} "), style::size()))
+                            .right_aligned(),
+                    );
+                }
+                frame.render_widget(Paragraph::new(line).block(computer), system);
                 let rows = o.drives.iter().map(|d| {
                     let used = d.total.saturating_sub(d.available);
                     let share = if d.total == 0 {
@@ -269,6 +361,26 @@ impl State {
                 Paragraph::new(rows)
                     .block(Block::bordered().title(Span::styled(title, style::heading()))),
                 did,
+            );
+        }
+        if self.confirming_update
+            && let Some(version) = self.installable()
+        {
+            let way = self.update.as_ref().map(|s| s.way);
+            let body = match way {
+                Some(rewind_os_engine::update::Way::PackageManager) => tr(
+                    "The system's package manager updates Rewind OS, and only Rewind OS, from the signed repository it was installed from. It asks for your password.",
+                ),
+                _ => tr(
+                    "Rewind OS downloads the new version from GitHub, checks that the Rewind OS project signed it, and installs it. If anything fails, this version stays.",
+                ),
+            };
+            crate::dialog::confirm(
+                frame,
+                area,
+                &trf("Update Rewind OS to {version}?", &[("version", version)]),
+                vec![Line::from(body)],
+                tr("Update"),
             );
         }
     }

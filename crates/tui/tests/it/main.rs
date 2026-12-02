@@ -831,3 +831,46 @@ fn a_kept_folder_leaves_the_list_and_the_kept_list_offers_it_again() {
         other => panic!("expected offering again, got {other:?}"),
     }
 }
+
+#[test]
+fn an_update_is_installed_only_after_asking_and_only_where_the_copy_can_take_it() {
+    use rewind_os_engine::update::{Release, Status, Way};
+    let status = |way| Status {
+        current: "1.0.0",
+        latest: Some(Release {
+            version: "2.0.0".to_owned(),
+            url: String::new(),
+            published: None,
+        }),
+        newer: true,
+        checked: None,
+        auto: true,
+        way,
+        manual: None,
+    };
+    let shift_u = || KeyEvent::new(KeyCode::Char('U'), KeyModifiers::SHIFT);
+    let jobs = Jobs::default();
+
+    // A copy that cannot update itself only shows the notice.
+    let mut app = App::new(PathBuf::from("."));
+    app.finished(
+        Purpose::UpdateCheck,
+        Ok(Response::Update(status(Way::Manual))),
+    );
+    assert!(app.key(shift_u(), &jobs).is_empty());
+
+    let mut app = App::new(PathBuf::from("."));
+    app.finished(
+        Purpose::UpdateCheck,
+        Ok(Response::Update(status(Way::Portable))),
+    );
+    assert!(app.key(shift_u(), &jobs).is_empty());
+    assert!(press(&mut app, &[KeyCode::Char('n')]).is_empty());
+    assert!(app.key(shift_u(), &jobs).is_empty());
+    let effects = press(&mut app, &[KeyCode::Char('y')]);
+    match runs(&effects, Purpose::UpdateInstall) {
+        // The terminal interface never starts itself again; it says so.
+        Some(Request::UpdateInstall { restart }) => assert!(!restart),
+        other => panic!("expected an update, got {other:?}"),
+    }
+}

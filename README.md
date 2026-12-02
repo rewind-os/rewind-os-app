@@ -153,7 +153,8 @@ at the foot of the navigation. Without a connection it keeps what it knew. The r
 only the app's name and version. Turn it off with `rewind-os-cli update off`;
 `rewind-os-cli update check` asks at once.
 
-The MSI, the portable builds and the macOS app update themselves with one click ("Update", or
+The MSI, the portable builds and the macOS app update themselves with one click ("Update", `U` on
+the terminal interface's Home, or
 `rewind-os-cli update install --yes`): the app downloads the new version, installs it only when
 its checksum is in the release's signed `SHA256SUMS.txt`, and opens again. A copy installed with
 APT, dnf or zypper is updated the same way by that package manager, from the signed repository

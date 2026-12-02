@@ -13,6 +13,8 @@ pub enum Purpose {
     Recommendations,
     Activity,
     Undo,
+    UpdateCheck,
+    UpdateInstall,
     Scan,
     Analyze,
     Clean,

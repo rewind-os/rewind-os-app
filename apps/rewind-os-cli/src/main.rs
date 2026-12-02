@@ -60,6 +60,9 @@ enum Command {
         /// Also offer cleanup, startup, settings, apps, uninstall and maintenance tools.
         #[arg(long)]
         allow_system_changes: bool,
+        /// Show the last sessions' log (who connected, each tool call) instead of serving.
+        #[arg(long)]
+        log: bool,
     },
     /// Preinstalled Store apps that can be removed (and installed again from the Store).
     #[command(subcommand)]
@@ -628,10 +631,24 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
                 .ok_or_else(|| tr(rewind_os_engine::activity::NOTHING_TO_PUT_BACK).to_owned())?;
             Request::ActivityUndo { at: entry.at }
         }
+        Command::Mcp { log: true, .. } => {
+            let lines = mcp::tail(60);
+            if lines.is_empty() {
+                println!("{}", tr("No assistant has connected yet."));
+            }
+            for line in lines {
+                println!("{line}");
+            }
+            if let Some(path) = mcp::log_file() {
+                println!("\n{}", paint::muted(path.display()));
+            }
+            return Ok(None);
+        }
         Command::Mcp {
             read_roots,
             write_roots,
             allow_system_changes,
+            ..
         } => {
             let policy = mcp::Policy {
                 read_roots,
@@ -1921,7 +1938,7 @@ fn print_human(response: &Response, top: usize) {
                 println!(
                     "{}  {:<40} {}{}",
                     paint::muted(rewind_os_engine::format::local_time(e.at)),
-                    tr(e.label()),
+                    activity_label(e),
                     paint::size(e.freed.filter(|b| *b > 0).map(bytes).unwrap_or_default()),
                     paint::heading(undo.unwrap_or_default())
                 );
@@ -2315,4 +2332,14 @@ fn print_scheduled_run(run: &rewind_os_engine::schedule::Run) {
     for (id, why) in &run.skipped {
         println!("{}", paint::warn(format!("{id}: {}", tr_text(why))));
     }
+}
+
+/// An activity entry's label, saying when an assistant asked for it.
+fn activity_label(e: &rewind_os_engine::activity::Entry) -> String {
+    let mut text = tr(e.label()).to_owned();
+    if e.by_assistant() {
+        text.push_str(" · ");
+        text.push_str(tr("by an assistant"));
+    }
+    text
 }

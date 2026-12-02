@@ -1193,3 +1193,5 @@ The system's package manager updates Rewind OS to version {version}, and only Re
 The package manager updated Rewind OS to {version}.	El gestor de paquetes actualizó Rewind OS a {version}.
 Rewind OS downloads version {version} from GitHub, checks that the Rewind OS project signed it, replaces {app} with it and opens again. If anything fails, this version stays.	Rewind OS descarga la versión {version} desde GitHub, comprueba que la firmó el proyecto Rewind OS, reemplaza {app} con ella y se vuelve a abrir. Si algo falla, se queda esta versión.
 This copy does not run from an app in a folder like Applications; download the new version from its page.	Esta copia no se ejecuta desde una app en una carpeta como Aplicaciones; descarga la versión nueva desde su página.
+No assistant has connected yet.	Aún no se ha conectado ningún asistente.
+by an assistant	por un asistente

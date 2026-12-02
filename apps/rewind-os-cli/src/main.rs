@@ -105,6 +105,15 @@ enum Command {
         /// Report registry keys instead of folders (never removes them).
         #[arg(long)]
         registry: bool,
+        /// Keep this folder: the search does not offer it again.
+        #[arg(long, value_name = "PATH", conflicts_with_all = ["registry", "unkeep", "kept"])]
+        keep: Option<PathBuf>,
+        /// Offer a kept folder again.
+        #[arg(long, value_name = "PATH", conflicts_with_all = ["registry", "kept"])]
+        unkeep: Option<PathBuf>,
+        /// List the kept folders.
+        #[arg(long, conflicts_with = "registry")]
+        kept: bool,
     },
     /// Move files or folders to the recycle bin (the Trash on Linux and macOS).
     Trash {
@@ -878,8 +887,15 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             confirm(yes)?;
             Request::ProgramUninstall { key }
         }
-        Command::Leftovers { registry: false } => Request::LeftoversFind,
-        Command::Leftovers { registry: true } => Request::RegistryLeftovers,
+        Command::Leftovers {
+            keep: Some(path), ..
+        } => Request::LeftoversKeep { path },
+        Command::Leftovers {
+            unkeep: Some(path), ..
+        } => Request::LeftoversUnkeep { path },
+        Command::Leftovers { kept: true, .. } => Request::LeftoversKept,
+        Command::Leftovers { registry: true, .. } => Request::RegistryLeftovers,
+        Command::Leftovers { .. } => Request::LeftoversFind,
         Command::Trash { paths, yes } => {
             confirm(yes)?;
             Request::FilesTrash { paths }
@@ -1344,6 +1360,18 @@ fn print_human(response: &Response, top: usize) {
                     p.version.as_deref().unwrap_or(""),
                     size,
                     p.publisher.as_deref().unwrap_or("")
+                );
+            }
+        }
+        Response::Kept(list) => {
+            if list.is_empty() {
+                println!("{}", tr("No folder is kept."));
+            }
+            for k in list {
+                println!(
+                    "{}  {}",
+                    paint::muted(rewind_os_engine::format::local_date(k.at)),
+                    k.path.display()
                 );
             }
         }

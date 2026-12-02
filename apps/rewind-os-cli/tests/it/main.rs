@@ -3,5 +3,6 @@
 mod docker;
 mod history;
 mod leftovers;
+mod mcp;
 mod schedule;
 mod snaps;

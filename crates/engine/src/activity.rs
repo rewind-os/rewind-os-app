@@ -28,12 +28,29 @@ pub struct Entry {
     /// What went to the recycle bin and can still be put back from here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub restorable: Vec<PathBuf>,
+    /// Who asked for it, when not a person at the app, the CLI or the terminal interface:
+    /// `assistant` for an AI assistant through `rewind-os-cli mcp`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub via: Option<String>,
+}
+
+/// Who asks for what this process does, when it is not a person (set once, at start).
+static VIA: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+
+/// Marks every change this process makes as asked for by `who` (`assistant`).
+pub fn set_via(who: &'static str) {
+    let _ = VIA.set(who);
 }
 
 impl Entry {
     /// What the tool does, in a few words (English; translate with `rewind_os_i18n::tr`).
     pub fn label(&self) -> &'static str {
         label(&self.tool)
+    }
+
+    /// An AI assistant asked for it, through `rewind-os-cli mcp`.
+    pub fn by_assistant(&self) -> bool {
+        self.via.as_deref() == Some("assistant")
     }
 }
 
@@ -122,6 +139,7 @@ pub fn record(tool: &str, response: &Response) {
         tool: tool.to_owned(),
         freed,
         restorable,
+        via: VIA.get().map(|w| (*w).to_owned()),
     };
     let Ok(line) = serde_json::to_string(&entry) else {
         return;

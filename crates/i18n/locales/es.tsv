@@ -1177,3 +1177,5 @@ What has a number can be put back from the recycle bin: rewind-os-cli history --
 no longer in the recycle bin	ya no está en la papelera
 something is there again, so it stays in the recycle bin	vuelve a haber algo ahí, así que se queda en la papelera
 This computer has no battery.	Este equipo no tiene batería.
+No assistant has connected yet.	Aún no se ha conectado ningún asistente.
+by an assistant	por un asistente

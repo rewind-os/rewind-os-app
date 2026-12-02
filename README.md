@@ -238,7 +238,14 @@ claude mcp add rewind-os -- rewind-os-cli mcp --automation-read-root ~/Downloads
 rewind-os-cli mcp --automation-write-root ~/Downloads
 # also allow cleanup, startup, settings, apps and uninstall tools
 rewind-os-cli mcp --allow-system-changes
+# what assistants did: each session, the client that connected and every tool call
+rewind-os-cli mcp --log
 ```
+
+Every session is logged on stderr (MCP clients keep it in their own logs) and in `mcp.log` in
+the app's data folder: the limits it ran with, the client that connected, and each tool call with
+its arguments, how it went and how long it took. Changes an assistant made show in the activity
+record (Home, `rewind-os-cli history`) as done by an assistant.
 
 `--json` prints the engine's response for scripts. `--lang es` switches the language. In a
 terminal, headings, sizes, warnings and errors are coloured; output to a pipe or a file, and

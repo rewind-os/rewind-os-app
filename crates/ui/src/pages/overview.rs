@@ -494,7 +494,7 @@ fn activity(
                         RichText::new(rewind_os_engine::format::local_date(entry.at))
                             .color(t.text_muted),
                     );
-                    ui.label(tr(entry.label()));
+                    ui.label(activity_label(entry));
                     ui.label(
                         RichText::new(entry.freed.filter(|b| *b > 0).map(bytes).unwrap_or_default())
                             .family(crate::theme::bold()),
@@ -633,4 +633,14 @@ fn system(ui: &mut egui::Ui, overview: &Overview) {
             });
         }
     });
+}
+
+/// An activity entry's label, saying when an assistant asked for it.
+fn activity_label(e: &rewind_os_engine::activity::Entry) -> String {
+    let mut text = tr(e.label()).to_owned();
+    if e.by_assistant() {
+        text.push_str(" · ");
+        text.push_str(tr("by an assistant"));
+    }
+    text
 }

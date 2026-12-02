@@ -207,7 +207,7 @@ enum Update {
     On,
     /// Stop the desktop app from checking by itself.
     Off,
-    /// Download the newer version, check its signature, and install it (MSI or portable copy).
+    /// Download the newer version, check its signature, and install it (MSI, portable copy, or through APT, dnf or zypper).
     Install {
         #[arg(long)]
         yes: bool,
@@ -1516,6 +1516,17 @@ fn print_human(response: &Response, top: usize) {
                     tr("The check at start is off; turn it on with: rewind-os-cli update on")
                 );
             }
+        }
+        Response::UpdateInstalled(done)
+            if done.way == rewind_os_engine::update::Way::PackageManager =>
+        {
+            println!(
+                "{}",
+                trf(
+                    "The package manager updated Rewind OS to {version}.",
+                    &[("version", &done.version)],
+                )
+            )
         }
         Response::UpdateInstalled(done) => match &done.folder {
             Some(folder) => println!(

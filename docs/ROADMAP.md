@@ -92,6 +92,7 @@ Ids are `R<milestone>.<n>`. `- [ ]` is pending, `- [x]` is done.
 - [x] R3.17 Each system sees only its own: the app hides pages and the CLI hides commands of other systems, texts say Trash and Finder outside Windows, and the CLI reaches the Linux journal too
 - [x] R3.18 A larger first window (1360 × 880) that opens next time at the size, place and state it was closed with; never larger than the screen
 - [x] R3.19 Home suggests the scheduled cleanup while it is off and safe junk keeps coming (300 MB or more), leading to junk cleanup where it is turned on
+- [x] R3.20 Linux: a copy installed with APT, dnf or zypper updates from the app through that package manager, only the `rewind-os` package, with one password
 
 ## R4 — A terminal interface
 

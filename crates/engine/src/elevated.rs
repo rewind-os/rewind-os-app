@@ -19,6 +19,8 @@ pub const ALLOWED: &[&str] = &[
     "maintenance.journal_vacuum",
     // One password for every old revision, instead of one per `snap remove`.
     "snaps.clean",
+    // Only a copy APT, dnf or zypper installed: `update::install` refuses any other way as root.
+    "update.install",
 ];
 
 /// English reason; translate with `rewind_os_i18n::tr`.

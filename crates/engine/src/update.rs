@@ -11,8 +11,9 @@
 //! `packaging/minisign.pub`, built into the app, whose trusted comment names that version, and
 //! the downloaded package must have the checksum listed there. The MSI is handed to the Windows
 //! Installer; a portable copy has its programs replaced in place (the old ones are kept as
-//! `.old` until the next start, and put back if the swap fails). Copies a package manager or
-//! Flatpak installed are left to them.
+//! `.old` until the next start, and put back if the swap fails). A copy APT, dnf or zypper
+//! installed is updated by that package manager (which checks its own signed repository), only
+//! the `rewind-os` package; Flatpak copies are left to Flatpak.
 
 use crate::history::APP_FOLDER;
 use crate::{EngineError, Os, Task};
@@ -40,6 +41,8 @@ const RELEASE_KEY: &str = include_str!("../../../packaging/minisign.pub");
 /// English reasons; translate with `rewind_os_i18n::tr`.
 pub const FROM_PACKAGE_MANAGER: &str =
     "This copy was installed with the system's package manager; update it from there.";
+pub const NOT_AS_ROOT: &str =
+    "Only a copy a package manager installed is updated with administrator rights.";
 pub const FROM_FLATPAK: &str = "This copy is a Flatpak; update it with Flatpak.";
 pub const NOT_ON_MAC: &str =
     "Updating from the app is not available on macOS yet; download the new version from its page.";
@@ -93,8 +96,65 @@ pub enum Way {
     Installer,
     /// Unpacked from the portable zip or the tar.gz: its programs are replaced in place.
     Portable,
-    /// Installed by a package manager or Flatpak, or on a system without self-update.
+    /// Installed by APT, dnf or zypper: that package manager updates it.
+    PackageManager,
+    /// Installed by Flatpak or an unknown package manager, or on a system without self-update.
     Manual,
+}
+
+/// The package manager that installed the running copy.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Manager {
+    Apt,
+    Dnf,
+    Zypper,
+}
+
+impl Manager {
+    /// The commands that update only Rewind OS, run with administrator rights, in order: the
+    /// repositories' lists first, then the package.
+    pub fn commands(self) -> &'static [(&'static str, &'static [&'static str])] {
+        match self {
+            Manager::Apt => &[
+                ("apt-get", &["update", "-q"]),
+                (
+                    "apt-get",
+                    &["install", "--only-upgrade", "-y", "-q", "rewind-os"],
+                ),
+            ],
+            Manager::Dnf => &[("dnf", &["upgrade", "-y", "--refresh", "rewind-os"])],
+            Manager::Zypper => &[
+                ("zypper", &["--non-interactive", "refresh"]),
+                ("zypper", &["--non-interactive", "update", "rewind-os"]),
+            ],
+        }
+    }
+}
+
+/// Which package manager owns `exe`: the one whose database lists it.
+fn owner(exe: &Path) -> Option<Manager> {
+    let path = exe.to_str()?;
+    let owns = |tool: &str, args: &[&str]| {
+        rewind_os_platform::process::run(tool, args).is_ok_and(|done| done.success())
+    };
+    let on_path = |tool: &str| {
+        std::env::var_os("PATH")
+            .is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(tool).is_file()))
+    };
+    if owns("dpkg", &["-S", path]) {
+        Some(Manager::Apt)
+    } else if owns("rpm", &["-qf", path]) {
+        if on_path("dnf") {
+            Some(Manager::Dnf)
+        } else if on_path("zypper") {
+            Some(Manager::Zypper)
+        } else {
+            None
+        }
+    } else {
+        None
+    }
 }
 
 /// What `update.install` did.
@@ -317,11 +377,13 @@ fn placement() -> (Way, Option<&'static str>) {
         .filter_map(std::env::var_os)
         .map(PathBuf::from)
         .collect();
+    let manager = (Os::current() == Os::Linux).then(|| owner(&exe)).flatten();
     way_of(
         &exe,
         Os::current(),
         &program_files,
         rewind_os_platform::process::in_flatpak(),
+        manager,
     )
 }
 
@@ -334,6 +396,7 @@ pub fn way_of(
     os: Os,
     program_files: &[PathBuf],
     flatpak: bool,
+    manager: Option<Manager>,
 ) -> (Way, Option<&'static str>) {
     let dir = exe.parent();
     match os {
@@ -358,7 +421,9 @@ pub fn way_of(
             let system = ["/usr", "/opt", "/app", "/snap", "/nix"]
                 .iter()
                 .any(|root| exe.starts_with(root));
-            if system {
+            if system && manager.is_some() {
+                (Way::PackageManager, None)
+            } else if system {
                 (Way::Manual, Some(FROM_PACKAGE_MANAGER))
             } else if dir.and_then(Path::file_name).is_some_and(|n| n == "bin") {
                 (Way::Portable, None)
@@ -539,6 +604,33 @@ pub fn install(restart: bool, task: &Task) -> Result<Installed, EngineError> {
         path: PathBuf::from("current executable"),
         source,
     })?;
+    // With administrator rights (the helper that asked for the password), only the package
+    // manager's way: a portable copy replaced as root would leave root-owned programs behind.
+    let elevated = rewind_os_platform::elevation::is_elevated() && Os::current() != Os::Windows;
+    if elevated && status.way != Way::PackageManager {
+        return Err(EngineError::Refused(NOT_AS_ROOT));
+    }
+    if status.way == Way::PackageManager {
+        let manager = owner(&exe).ok_or(EngineError::Refused(FROM_PACKAGE_MANAGER))?;
+        task.set_stage("Updating with the package manager");
+        for (tool, args) in manager.commands() {
+            if task.is_cancelled() {
+                return Err(EngineError::Cancelled);
+            }
+            crate::packages::run_as_admin(tool, args)?;
+        }
+        // As root the new version is not started: the app that asked starts it itself.
+        let restarting = restart && !elevated;
+        if restarting {
+            rewind_os_platform::process::start(&exe, &[])?;
+        }
+        return Ok(Installed {
+            version: latest.version,
+            way: Way::PackageManager,
+            folder: None,
+            restarting,
+        });
+    }
     let dir = exe
         .parent()
         .map(Path::to_path_buf)
@@ -625,6 +717,6 @@ pub fn install(restart: bool, task: &Task) -> Result<Installed, EngineError> {
                 restarting: restart,
             })
         }
-        Way::Manual => Err(EngineError::Refused(UNKNOWN_PLACE)),
+        Way::PackageManager | Way::Manual => Err(EngineError::Refused(UNKNOWN_PLACE)),
     }
 }

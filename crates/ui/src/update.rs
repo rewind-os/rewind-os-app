@@ -69,6 +69,28 @@ impl Notice {
             Some(Ok(Response::UpdateInstalled(done))) if done.restarting => {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+            // The package manager updated it (with administrator rights, or asking for them
+            // itself): the app starts the new version itself, never as root, and closes.
+            Some(Ok(Response::UpdateInstalled(done))) if done.way == Way::PackageManager => {
+                match std::env::current_exe() {
+                    Ok(exe) if start_again(&exe) => {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    _ => shared.info(tr(
+                        "Rewind OS was updated. Open it again to use the new version.",
+                    )),
+                }
+            }
+            Some(Ok(Response::Elevated(value))) if value["kind"] == "update_installed" => {
+                match std::env::current_exe() {
+                    Ok(exe) if start_again(&exe) => {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+                    _ => shared.info(tr(
+                        "Rewind OS was updated. Open it again to use the new version.",
+                    )),
+                }
+            }
             Some(Ok(_)) => {}
             Some(Err(err)) => shared.error(trf(
                 "The update was not installed: {error}",
@@ -183,7 +205,16 @@ impl Notice {
             .status
             .as_ref()
             .is_some_and(|s| s.way == Way::Installer);
-        let body = if installer {
+        let packaged = self
+            .status
+            .as_ref()
+            .is_some_and(|s| s.way == Way::PackageManager);
+        let body = if packaged {
+            trf(
+                "The system's package manager updates Rewind OS to version {version}, and only Rewind OS, from the signed repository it was installed from. The system asks for your password; then Rewind OS opens again.",
+                &[("version", version)],
+            )
+        } else if installer {
             trf(
                 "Rewind OS downloads version {version} from GitHub, checks that the Rewind OS project signed it, and starts its installer. Windows asks for permission; Rewind OS closes now and opens again when the installer finishes.",
                 &[("version", version)],
@@ -209,11 +240,13 @@ impl Notice {
             widgets::Choice::Cancelled => self.confirm = false,
             widgets::Choice::Confirmed => {
                 self.confirm = false;
-                self.install = Some(Job::start(
-                    ctx,
-                    &shared.engine,
-                    Request::UpdateInstall { restart: true },
-                ));
+                // The package manager needs administrator rights: one password for all of it.
+                let request = if packaged {
+                    shared.with_rights(Request::UpdateInstall { restart: false })
+                } else {
+                    Request::UpdateInstall { restart: true }
+                };
+                self.install = Some(Job::start(ctx, &shared.engine, request));
             }
         }
     }
@@ -236,4 +269,9 @@ fn run(shared: &mut Shared, request: Request) {
         Ok(_) => {}
         Err(err) => shared.error(widgets::error_text(&err)),
     }
+}
+
+/// Starts the program at `exe` on its own. Whether it started.
+fn start_again(exe: &std::path::Path) -> bool {
+    std::process::Command::new(exe).spawn().is_ok()
 }

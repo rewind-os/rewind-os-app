@@ -1187,3 +1187,8 @@ Files that would be removed	Archivos que se quitarían
 and {n} smaller files	y {n} archivos más pequeños
 The recycle bin is emptied as a whole; open it to see what is in it.	La papelera se vacía entera; ábrela para ver lo que hay.
 Only administrators can see the files of this category.	Solo los administradores pueden ver los archivos de esta categoría.
+Updating with the package manager	Actualizando con el gestor de paquetes
+Only a copy a package manager installed is updated with administrator rights.	Solo se actualiza con permisos de administrador una copia instalada con un gestor de paquetes.
+Rewind OS was updated. Open it again to use the new version.	Rewind OS se actualizó. Ábrelo de nuevo para usar la versión nueva.
+The system's package manager updates Rewind OS to version {version}, and only Rewind OS, from the signed repository it was installed from. The system asks for your password; then Rewind OS opens again.	El gestor de paquetes del sistema actualiza Rewind OS a la versión {version}, y solo Rewind OS, desde el repositorio firmado del que se instaló. El sistema te pide la contraseña; después Rewind OS se vuelve a abrir.
+The package manager updated Rewind OS to {version}.	El gestor de paquetes actualizó Rewind OS a {version}.

@@ -189,21 +189,30 @@ fn the_msi_folder_is_updated_by_the_installer_and_any_other_windows_folder_in_pl
     let portable = PathBuf::from(r"C:\Users\ana\Downloads\rewind-os\rewind-os.exe");
     let elsewhere = PathBuf::from(r"C:\Program Files\Other\rewind-os.exe");
     if cfg!(windows) {
-        assert_eq!(way_of(&msi, Os::Windows, &pf, false).0, Way::Installer);
-        assert_eq!(way_of(&elsewhere, Os::Windows, &pf, false).0, Way::Portable);
+        assert_eq!(
+            way_of(&msi, Os::Windows, &pf, false, None).0,
+            Way::Installer
+        );
+        assert_eq!(
+            way_of(&elsewhere, Os::Windows, &pf, false, None).0,
+            Way::Portable
+        );
     }
-    assert_eq!(way_of(&portable, Os::Windows, &pf, false).0, Way::Portable);
+    assert_eq!(
+        way_of(&portable, Os::Windows, &pf, false, None).0,
+        Way::Portable
+    );
 }
 
 #[test]
 fn copies_from_the_package_manager_or_flatpak_are_left_to_them() {
     let pf: Vec<PathBuf> = Vec::new();
     assert_eq!(
-        way_of(Path::new("/usr/bin/rewind-os"), Os::Linux, &pf, false),
+        way_of(Path::new("/usr/bin/rewind-os"), Os::Linux, &pf, false, None),
         (Way::Manual, Some(FROM_PACKAGE_MANAGER))
     );
     assert_eq!(
-        way_of(Path::new("/app/bin/rewind-os"), Os::Linux, &pf, true),
+        way_of(Path::new("/app/bin/rewind-os"), Os::Linux, &pf, true, None),
         (Way::Manual, Some(FROM_FLATPAK))
     );
     assert_eq!(
@@ -211,13 +220,21 @@ fn copies_from_the_package_manager_or_flatpak_are_left_to_them() {
             Path::new("/home/ana/rewind-os-0.13.0-linux-x64/bin/rewind-os"),
             Os::Linux,
             &pf,
-            false
+            false,
+            None
         )
         .0,
         Way::Portable
     );
     assert_eq!(
-        way_of(Path::new("/home/ana/rewind-os"), Os::Linux, &pf, false).0,
+        way_of(
+            Path::new("/home/ana/rewind-os"),
+            Os::Linux,
+            &pf,
+            false,
+            None
+        )
+        .0,
         Way::Manual
     );
     assert_eq!(
@@ -225,7 +242,8 @@ fn copies_from_the_package_manager_or_flatpak_are_left_to_them() {
             Path::new("/Applications/Rewind OS.app/x"),
             Os::MacOs,
             &pf,
-            false
+            false,
+            None
         )
         .0,
         Way::Manual
@@ -311,4 +329,50 @@ fn a_failed_copy_puts_every_program_back() -> std::io::Result<()> {
     }
     std::fs::set_permissions(&unreadable, std::fs::Permissions::from_mode(0o600))?;
     Ok(())
+}
+
+#[test]
+fn a_copy_apt_dnf_or_zypper_installed_is_updated_by_them_only_for_rewind_os() {
+    use rewind_os_engine::update::Manager;
+    let pf: Vec<PathBuf> = Vec::new();
+    let usr = Path::new("/usr/bin/rewind-os");
+    for manager in [Manager::Apt, Manager::Dnf, Manager::Zypper] {
+        assert_eq!(
+            way_of(usr, Os::Linux, &pf, false, Some(manager)),
+            (Way::PackageManager, None)
+        );
+        // Only the rewind-os package is upgraded, never the whole system.
+        let commands = manager.commands();
+        let last = commands.last().map(|(_, args)| *args).unwrap_or_default();
+        assert_eq!(last.last(), Some(&"rewind-os"), "{manager:?}");
+        assert!(
+            commands
+                .iter()
+                .all(|(_, args)| !args.contains(&"upgrade") || args.contains(&"rewind-os")),
+            "{manager:?}"
+        );
+    }
+    // A Flatpak or a copy no package manager claims stays manual.
+    assert_eq!(
+        way_of(
+            Path::new("/app/bin/rewind-os"),
+            Os::Linux,
+            &pf,
+            true,
+            Some(Manager::Apt)
+        )
+        .0,
+        Way::Manual
+    );
+    assert_eq!(
+        way_of(
+            Path::new("/home/ana/x/bin/rewind-os"),
+            Os::Linux,
+            &pf,
+            false,
+            Some(Manager::Apt)
+        )
+        .0,
+        Way::Portable
+    );
 }

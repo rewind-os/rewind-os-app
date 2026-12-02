@@ -22,6 +22,10 @@ pub struct State {
     moved: HashSet<PathBuf>,
     min_confidence: Option<Confidence>,
     confirming: bool,
+    /// The folders the person kept, which the search leaves out; read when the page opens.
+    kept: Option<Vec<rewind_os_engine::kept::Kept>>,
+    /// Keeping a folder, or offering one again, asked for this frame; done at the next.
+    keep_pending: Option<Request>,
 }
 
 fn confidence_label(c: Confidence) -> &'static str {
@@ -99,7 +103,37 @@ impl State {
         }
     }
 
+    /// Keeps a folder out of the search, or offers it again, and updates the list at once.
+    fn keep_request(&mut self, shared: &mut Shared, request: Request) {
+        let (kept, path) = match &request {
+            Request::LeftoversKeep { path } => (true, path.clone()),
+            Request::LeftoversUnkeep { path } => (false, path.clone()),
+            _ => return,
+        };
+        match shared.engine.run(request, &rewind_os_engine::Task::new()) {
+            Ok(_) => {
+                if kept {
+                    if let Some(found) = &mut self.found {
+                        found.retain(|l| l.path != path);
+                    }
+                    self.selected.remove(&path);
+                    shared.info(trf(
+                        "{path} is kept and not offered again.",
+                        &[("path", &path.display().to_string())],
+                    ));
+                } else {
+                    shared.info(tr("It is offered again from the next search."));
+                }
+                self.kept = None;
+            }
+            Err(err) => shared.error(crate::widgets::error_text(&err)),
+        }
+    }
+
     pub fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
+        if let Some(request) = self.keep_pending.take() {
+            self.keep_request(shared, request);
+        }
         let ctx = ui.ctx().clone();
         let t = theme::current(&ctx);
         if std::mem::take(&mut shared.leftovers_request) && !self.busy() {
@@ -229,6 +263,46 @@ impl State {
             ),
         });
         ui.add_space(t.gap * 0.75);
+        if self.kept.is_none() {
+            self.kept = match shared
+                .engine
+                .run(Request::LeftoversKept, &rewind_os_engine::Task::new())
+            {
+                Ok(Response::Kept(list)) => Some(list),
+                _ => Some(Vec::new()),
+            };
+        }
+        let mut show_again = None;
+        if let Some(kept) = self.kept.as_ref().filter(|k| !k.is_empty()) {
+            egui::CollapsingHeader::new(trf(
+                "Kept folders ({n})",
+                &[("n", &kept.len().to_string())],
+            ))
+            .id_salt("kept_folders")
+            .show(ui, |ui| {
+                ui.label(
+                    RichText::new(tr(
+                        "You told Rewind OS to keep these; the search does not offer them.",
+                    ))
+                    .small()
+                    .color(t.text_muted),
+                );
+                for k in kept {
+                    ui.horizontal(|ui| {
+                        if ui.small_button(tr("Offer again")).clicked() {
+                            show_again = Some(k.path.clone());
+                        }
+                        ui.label(RichText::new(k.path.display().to_string()).small());
+                    });
+                }
+            });
+            ui.add_space(t.gap * 0.5);
+        }
+        if let Some(path) = show_again {
+            self.keep_pending = Some(Request::LeftoversUnkeep { path });
+            ui.ctx().request_repaint();
+        }
+        let mut keep_now = None;
         let row_height = 54.0;
         egui::ScrollArea::vertical()
             .auto_shrink([false; 2])
@@ -297,10 +371,24 @@ impl State {
                             if ui.button(tr("Open")).clicked() {
                                 shared.reveal(item.path.clone());
                             }
+                            if !gone
+                                && ui
+                                    .button(tr("Keep"))
+                                    .on_hover_text(tr(
+                                        "Not a leftover: never offer it again. You can offer it again from Kept folders.",
+                                    ))
+                                    .clicked()
+                            {
+                                keep_now = Some(item.path.clone());
+                            }
                         });
                     });
                 }
             });
+        if let Some(path) = keep_now {
+            self.keep_pending = Some(Request::LeftoversKeep { path });
+            ui.ctx().request_repaint();
+        }
 
         if self.confirming {
             let paths: Vec<PathBuf> = visible

@@ -1176,3 +1176,4 @@ Put back the last files sent to the recycle bin	Devolver los últimos archivos e
 What has a number can be put back from the recycle bin: rewind-os-cli history --undo N --yes	Lo que tiene número se puede devolver desde la papelera: rewind-os-cli history --undo N --yes
 no longer in the recycle bin	ya no está en la papelera
 something is there again, so it stays in the recycle bin	vuelve a haber algo ahí, así que se queda en la papelera
+This computer has no battery.	Este equipo no tiene batería.

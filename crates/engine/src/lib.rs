@@ -238,7 +238,8 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec::new(
         "update.auto",
         "Turn the check for a newer version at start on or off",
-    ),
+    )
+    .changes(),
     ToolSpec::new(
         "update.install",
         "Download the newer version, check that the Rewind OS project signed it, and install it (the MSI or a portable copy)",

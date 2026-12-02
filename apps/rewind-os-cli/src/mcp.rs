@@ -8,7 +8,9 @@
 //!   the engine's safety guard still checks every path.
 //! - Other tools that change the computer (cleanup, startup, settings, apps, uninstall,
 //!   maintenance) are offered only with `--allow-system-changes`.
-//! - Restarting the app as administrator is never offered.
+//! - Restarting the app as administrator is never offered, nor anything that opens a window on
+//!   the person's desktop (settings pages, Device Manager, the file manager): an assistant
+//!   should not put windows in front of someone who did not ask for them.
 //!
 //! Every session is logged, on stderr (which MCP clients keep in their own logs) and in
 //! `<data>/rewind-os/mcp.log`: when it started and with which limits, the client that connected,
@@ -28,14 +30,21 @@ pub struct Policy {
 }
 
 /// Tools never offered, whatever the flags.
-const NEVER: &[&str] = &["system.relaunch_elevated", "system.run_elevated"];
+const NEVER: &[&str] = &[
+    "system.relaunch_elevated",
+    "system.run_elevated",
+    // They open a window on the desktop.
+    "power.settings",
+    "drivers.device_manager",
+    "upgrade.settings",
+    "files.reveal",
+];
 /// Tools whose arguments name paths to read.
 const READS_PATHS: &[&str] = &[
     "disk.scan",
     "disk.list_files",
     "disk.duplicates",
     "dev.find",
-    "files.reveal",
 ];
 /// Tools whose arguments name paths to remove.
 const WRITES_PATHS: &[&str] = &["files.trash", "files.trash_empty", "dev.clean"];
@@ -85,11 +94,6 @@ impl Policy {
             ),
             "disk.list_files" => (
                 paths("dir"),
-                self.read_roots.iter().chain(&self.write_roots).collect(),
-                "--automation-read-root",
-            ),
-            "files.reveal" => (
-                paths("path"),
                 self.read_roots.iter().chain(&self.write_roots).collect(),
                 "--automation-read-root",
             ),
@@ -183,6 +187,29 @@ fn tools_list(policy: &Policy) -> Value {
     json!({ "tools": tools })
 }
 
+/// Why a tool is not offered in this session, and what the person would start the server with
+/// to allow it.
+pub fn why_not_offered(tool: &ToolSpec) -> String {
+    let id = tool.id;
+    if NEVER.contains(&id) {
+        return format!("{id} is never offered to assistants.");
+    }
+    if !tool.available() {
+        return format!("{id} does not work on this system.");
+    }
+    if WRITES_PATHS.contains(&id) {
+        return format!(
+            "{id} needs a folder it may change: the person starts the server with --automation-write-root <folder>."
+        );
+    }
+    if READS_PATHS.contains(&id) {
+        return format!(
+            "{id} needs a folder it may read: the person starts the server with --automation-read-root <folder>."
+        );
+    }
+    format!("{id} changes the system: the person starts the server with --allow-system-changes.")
+}
+
 fn text_result(text: String, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
@@ -200,10 +227,7 @@ fn call(engine: &Engine, policy: &Policy, params: &Value) -> Value {
         return text_result(format!("unknown tool: {name}"), true);
     };
     if !policy.offers(spec) {
-        return text_result(
-            format!("{id} is not allowed in this session (see `rewind-os-cli mcp --help`)"),
-            true,
-        );
+        return text_result(why_not_offered(spec), true);
     }
     if let Some(why) = policy.refusal(id, &arguments) {
         return text_result(format!("refused: {why}"), true);
@@ -464,6 +488,44 @@ mod tests {
                 "{never} offered by default"
             );
         }
+    }
+
+    #[test]
+    fn nothing_that_opens_a_window_or_changes_a_setting_is_offered_without_permission() {
+        let everything = Policy {
+            read_roots: vec![PathBuf::from("/")],
+            write_roots: vec![PathBuf::from("/tmp")],
+            allow_system_changes: true,
+        };
+        let all = offered(&everything);
+        for window in [
+            "power_settings",
+            "drivers_device_manager",
+            "upgrade_settings",
+            "files_reveal",
+        ] {
+            assert!(!all.contains(&window.to_owned()), "{window} opens a window");
+        }
+        // Turning off the check for new versions changes a setting.
+        assert!(!offered(&Policy::default()).contains(&"update_auto".to_owned()));
+    }
+
+    #[test]
+    fn a_refusal_names_the_option_that_would_allow_it() {
+        let policy = Policy::default();
+        let answer = |name: &str| {
+            ask(
+                &policy,
+                json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":{}}}),
+            )["result"]["content"][0]["text"]
+                .as_str()
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert!(answer("disk_scan").contains("--automation-read-root"));
+        assert!(answer("files_trash").contains("--automation-write-root"));
+        assert!(answer("cleanup_run").contains("--allow-system-changes"));
+        assert!(answer("system_run_elevated").contains("never"));
     }
 
     #[test]

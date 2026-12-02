@@ -1187,6 +1187,8 @@ Files that would be removed	Archivos que se quitarían
 and {n} smaller files	y {n} archivos más pequeños
 The recycle bin is emptied as a whole; open it to see what is in it.	La papelera se vacía entera; ábrela para ver lo que hay.
 Only administrators can see the files of this category.	Solo los administradores pueden ver los archivos de esta categoría.
+No assistant has connected yet.	Aún no se ha conectado ningún asistente.
+by an assistant	por un asistente
 Updating with the package manager	Actualizando con el gestor de paquetes
 Only a copy a package manager installed is updated with administrator rights.	Solo se actualiza con permisos de administrador una copia instalada con un gestor de paquetes.
 Rewind OS was updated. Open it again to use the new version.	Rewind OS se actualizó. Ábrelo de nuevo para usar la versión nueva.

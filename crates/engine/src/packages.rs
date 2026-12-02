@@ -241,6 +241,10 @@ pub fn installed() -> Vec<InstalledProgram> {
         all.extend(parse_snap(&out));
     }
     all.sort_by_key(|p| p.name.to_lowercase());
+    let uses = crate::usage::linux_uses();
+    for p in &mut all {
+        p.last_used = crate::usage::last_use_keyed(&p.key, &uses);
+    }
     all
 }
 

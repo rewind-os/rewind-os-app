@@ -138,3 +138,4 @@ What Rewind OS did, and what it keeps, in plain sight.
 ## R7 — What you use
 
 - [x] R7.1 When each program was last opened (Windows' UserAssist, Spotlight on macOS; unknown, never "never", where the system does not record it): shown with each program, a "least recently opened" order, and Home names those not opened in a year when they take 1 GB or more
+- [x] R7.2 Linux on GNOME: when each program was last in use, from GNOME Shell's own record, matched to its package through the desktop file (a Flatpak's id, a Snap's name, or the package that owns the file); other desktops keep no record, so it stays unknown there

@@ -33,6 +33,7 @@ pub mod safety;
 pub mod scan;
 pub mod schedule;
 pub mod snaps;
+pub mod snapshots;
 pub mod space;
 pub mod startup;
 pub mod system;
@@ -137,6 +138,7 @@ const WINDOWS: &[Os] = &[Os::Windows];
 const LINUX: &[Os] = &[Os::Linux];
 const LINUX_MAC: &[Os] = &[Os::Linux, Os::MacOs];
 const WINDOWS_LINUX: &[Os] = &[Os::Windows, Os::Linux];
+const MAC: &[Os] = &[Os::MacOs];
 
 impl ToolSpec {
     const fn new(id: &'static str, summary: &'static str) -> Self {
@@ -421,6 +423,18 @@ pub const TOOLS: &[ToolSpec] = &[
     )
     .changes(),
     ToolSpec::new(
+        "snapshots.list",
+        "List Time Machine's local snapshots on the startup disk (they hold space macOS shows as System Data)",
+    )
+    .only(MAC),
+    ToolSpec::new(
+        "snapshots.clean",
+        "Delete Time Machine's local snapshots on the startup disk; backups on the backup disk stay",
+    )
+    .admin(AdminNeed::Yes)
+    .changes()
+    .only(MAC),
+    ToolSpec::new(
         "upgrade.report",
         "Measure what the last Windows feature update left on the system drive (Windows.old and its working folders)",
     )
@@ -668,6 +682,10 @@ pub enum Request {
     LeftoversKeep { path: PathBuf },
     #[serde(rename = "leftovers.unkeep")]
     LeftoversUnkeep { path: PathBuf },
+    #[serde(rename = "snapshots.list")]
+    SnapshotsList,
+    #[serde(rename = "snapshots.clean")]
+    SnapshotsClean,
     #[serde(rename = "upgrade.report")]
     UpgradeReport,
     #[serde(rename = "upgrade.settings")]
@@ -725,6 +743,8 @@ pub enum Response {
     Activity(activity::Report),
     Undone(activity::Undone),
     Upgrade(upgrade::Report),
+    Snapshots(Vec<snapshots::Snapshot>),
+    SnapshotsDeleted(snapshots::Deleted),
     Kept(Vec<kept::Kept>),
     Docker(docker::Report),
     DockerCleaned(docker::Cleaned),
@@ -952,6 +972,8 @@ impl Engine {
                 kept::unkeep(&path)?;
                 Ok(Response::Done("It is offered again"))
             }
+            Request::SnapshotsList => snapshots::list().map(Response::Snapshots),
+            Request::SnapshotsClean => snapshots::delete(task).map(Response::SnapshotsDeleted),
             Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
             Request::UpgradeSettings => {
                 upgrade::open_settings()?;
@@ -1042,6 +1064,8 @@ impl Request {
             Request::LeftoversKept => "leftovers.kept",
             Request::LeftoversKeep { .. } => "leftovers.keep",
             Request::LeftoversUnkeep { .. } => "leftovers.unkeep",
+            Request::SnapshotsList => "snapshots.list",
+            Request::SnapshotsClean => "snapshots.clean",
             Request::UpgradeReport => "upgrade.report",
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",

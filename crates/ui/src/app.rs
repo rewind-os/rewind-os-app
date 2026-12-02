@@ -150,6 +150,7 @@ impl Page {
                 "upgrade.report",
                 "kernels.list",
                 "snaps.list",
+                "snapshots.list",
             ],
             Page::Disks => &["disk.health", "battery.health"],
             Page::Processes => &["processes.list"],

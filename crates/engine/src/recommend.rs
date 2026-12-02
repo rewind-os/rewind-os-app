@@ -143,6 +143,8 @@ pub struct Facts {
     pub upgrade_leftovers: Option<u64>,
     /// The scheduled cleanup is off (known only where it could be read).
     pub schedule_off: bool,
+    /// Time Machine's local snapshots on the startup disk (macOS).
+    pub local_snapshots: Option<usize>,
 }
 
 /// Below this, what updates left behind is not worth a line on Home.
@@ -527,6 +529,21 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    // macOS frees them itself when space runs short; worth a word only when the drive is tight.
+    if let Some(n) = facts.local_snapshots.filter(|n| *n > 0)
+        && system_drive_tight
+    {
+        out.push(Recommendation {
+            id: "local_snapshots",
+            level: Level::Suggested,
+            title: "Time Machine keeps {n} local snapshots on this Mac",
+            detail: "They hold space macOS shows as System Data. Deleting them frees it; your backups on the backup disk stay.",
+            args: vec![("n", n.to_string())],
+            saving: None,
+            action: Action::Maintenance,
+        });
+    }
+
     if let Some(bytes) = facts.docker.filter(|b| *b >= 2 * GB) {
         out.push(Recommendation {
             id: "docker",
@@ -692,6 +709,12 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             tool_available("schedule.status")
                 && crate::schedule::status().is_ok_and(|s| s.frequency.is_none())
         });
+        let local_snapshots = s.spawn(|| {
+            tool_available("snapshots.list")
+                .then(crate::snapshots::list)
+                .and_then(|r| r.ok())
+                .map(|list| list.len())
+        });
         let docker = s.spawn(|| {
             crate::docker::installed()
                 .then(|| crate::docker::report(&crate::Task::new()))
@@ -760,6 +783,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             docker: docker.join().unwrap_or_default(),
             upgrade_leftovers: upgrade_leftovers.join().unwrap_or_default(),
             schedule_off: schedule_off.join().unwrap_or_default(),
+            local_snapshots: local_snapshots.join().unwrap_or_default(),
         }
     });
     rules(&facts)

@@ -84,6 +84,7 @@ pub fn label(tool: &str) -> &'static str {
         "update.auto" => "Changed the check for new versions",
         "activity.undo" => "Put files back from the recycle bin",
         "leftovers.keep" => "Kept a folder out of the leftovers",
+        "snapshots.clean" => "Deleted Time Machine's local snapshots",
         "leftovers.unkeep" => "Showed a kept folder again",
         _ => "Changed the system",
     }

@@ -704,6 +704,18 @@ pub fn is_allowed_docker_prune(args: &[&str]) -> bool {
     )
 }
 
+/// Whether `date` is a Time Machine snapshot's date as `tmutil` writes it (`2026-11-30-101530`):
+/// the only text passed to `tmutil deletelocalsnapshots`, which cannot name a backup on the
+/// backup disk or be read as one of its options.
+pub fn is_time_machine_date(date: &str) -> bool {
+    let b = date.as_bytes();
+    b.len() == 17
+        && b.iter().enumerate().all(|(i, c)| match i {
+            4 | 7 | 10 => *c == b'-',
+            _ => c.is_ascii_digit(),
+        })
+}
+
 /// Whether `name` is the name Windows gives a driver package it added (`oem12.inf`): the only
 /// driver packages Rewind OS may remove, and the only text it passes to `pnputil`.
 pub fn is_oem_driver_name(name: &str) -> bool {

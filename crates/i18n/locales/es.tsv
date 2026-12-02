@@ -1218,3 +1218,16 @@ Updating…	Actualizando…
 The system's package manager updates Rewind OS, and only Rewind OS, from the signed repository it was installed from. It asks for your password.	El gestor de paquetes del sistema actualiza Rewind OS, y solo Rewind OS, desde el repositorio firmado del que se instaló. Te pide la contraseña.
 Rewind OS downloads the new version from GitHub, checks that the Rewind OS project signed it, and installs it. If anything fails, this version stays.	Rewind OS descarga la versión nueva desde GitHub, comprueba que la firmó el proyecto Rewind OS y la instala. Si algo falla, se queda esta versión.
 Update Rewind OS to {version}?	¿Actualizar Rewind OS a {version}?
+Time Machine keeps no local snapshots.	Time Machine no guarda instantáneas locales.
+Deleted {n} local snapshots.	Se eliminaron {n} instantáneas locales.
+Time Machine's local snapshots	Instantáneas locales de Time Machine
+{n} local snapshots	{n} instantáneas locales
+Delete snapshots	Eliminar instantáneas
+Delete Time Machine's local snapshots?	¿Eliminar las instantáneas locales de Time Machine?
+While the backup disk is away, Time Machine keeps hourly snapshots on this Mac for up to a day. macOS shows their space as System Data and frees it only when space runs short. Backups on the backup disk are never touched.	Mientras el disco de copias no está conectado, Time Machine guarda instantáneas cada hora en este Mac durante un día como mucho. macOS muestra su espacio como Datos del sistema y solo lo libera cuando falta espacio. Las copias del disco de copias nunca se tocan.
+Every local snapshot of the startup disk is deleted, which frees the space it held. Your backups on the backup disk stay; until the next backup, going back to those hours is no longer possible. macOS asks for your password.	Se eliminan todas las instantáneas locales del disco de arranque, lo que libera el espacio que ocupaban. Tus copias del disco de copias se quedan; hasta la próxima copia ya no se podrá volver a esas horas. macOS te pide la contraseña.
+Time Machine keeps {n} local snapshots on this Mac	Time Machine guarda {n} instantáneas locales en este Mac
+They hold space macOS shows as System Data. Deleting them frees it; your backups on the backup disk stay.	Ocupan espacio que macOS muestra como Datos del sistema. Al eliminarlas se libera; tus copias del disco de copias se quedan.
+Deleting Time Machine's local snapshots	Eliminando las instantáneas locales de Time Machine
+Deleting snapshots needs administrator rights.	Eliminar instantáneas necesita permisos de administrador.
+Deleted Time Machine's local snapshots	Eliminó las instantáneas locales de Time Machine

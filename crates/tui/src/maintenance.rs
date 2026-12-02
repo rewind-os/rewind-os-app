@@ -28,6 +28,8 @@ pub enum Action {
     DockerClean,
     UpgradeReport,
     UpgradeSettings,
+    SnapshotsList,
+    SnapshotsClean,
     ComponentStore,
     ComponentCleanup,
     RestoreList,
@@ -39,7 +41,7 @@ pub enum Action {
 }
 
 impl Action {
-    const ALL: [Action; 18] = [
+    const ALL: [Action; 20] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
@@ -50,6 +52,8 @@ impl Action {
         Action::DockerClean,
         Action::UpgradeReport,
         Action::UpgradeSettings,
+        Action::SnapshotsList,
+        Action::SnapshotsClean,
         Action::ComponentStore,
         Action::ComponentCleanup,
         Action::RestoreList,
@@ -76,6 +80,8 @@ impl Action {
             Action::DockerClean => Request::DockerClean,
             Action::UpgradeReport => Request::UpgradeReport,
             Action::UpgradeSettings => Request::UpgradeSettings,
+            Action::SnapshotsList => Request::SnapshotsList,
+            Action::SnapshotsClean => Request::SnapshotsClean,
             Action::ComponentStore => Request::AnalyzeComponentStore,
             Action::ComponentCleanup => Request::ComponentCleanup,
             Action::RestoreList => Request::RestoreList,
@@ -97,6 +103,7 @@ impl Action {
             Action::SnapsList | Action::SnapsClean => tr("Old Snap revisions"),
             Action::DockerReport | Action::DockerClean => tr("Docker"),
             Action::UpgradeReport | Action::UpgradeSettings => tr("Previous Windows installation"),
+            Action::SnapshotsList | Action::SnapshotsClean => tr("Time Machine's local snapshots"),
             Action::ComponentStore | Action::ComponentCleanup => tr("Windows component store"),
             Action::RestoreList | Action::RestoreClean => tr("Restore points"),
             Action::DriversList | Action::DriversClean => tr("Old driver packages"),
@@ -116,6 +123,8 @@ impl Action {
             Action::DockerClean => tr("Remove what can be made again"),
             Action::UpgradeReport => tr("Check"),
             Action::UpgradeSettings => tr("Open storage settings"),
+            Action::SnapshotsList => tr("Check"),
+            Action::SnapshotsClean => tr("Delete snapshots"),
             Action::ComponentStore => tr("Measure real size"),
             Action::ComponentCleanup => tr("Remove old components"),
             Action::RestoreList => tr("Check"),
@@ -137,6 +146,9 @@ impl Action {
             ),
             Action::SnapsList | Action::SnapsClean => tr(
                 "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.",
+            ),
+            Action::SnapshotsList | Action::SnapshotsClean => tr(
+                "While the backup disk is away, Time Machine keeps hourly snapshots on this Mac for up to a day. macOS shows their space as System Data and frees it only when space runs short. Backups on the backup disk are never touched.",
             ),
             Action::UpgradeReport | Action::UpgradeSettings => tr(
                 "A Windows feature update keeps the previous installation (Windows.old) for ten days, to go back, and leaves its working folders. Windows removes them in Settings → System → Storage → Temporary files → Previous Windows installation(s); after that, going back is no longer possible.",
@@ -193,6 +205,13 @@ impl Action {
                 ),
                 tr("Remove"),
             ),
+            Action::SnapshotsClean => (
+                tr("Delete Time Machine's local snapshots?"),
+                tr(
+                    "Every local snapshot of the startup disk is deleted, which frees the space it held. Your backups on the backup disk stay; until the next backup, going back to those hours is no longer possible. macOS asks for your password.",
+                ),
+                tr("Delete"),
+            ),
             Action::DockerClean => (
                 tr("Remove Docker's build cache and images without a name?"),
                 tr(
@@ -226,6 +245,7 @@ impl Action {
             | Action::SnapsList
             | Action::DockerReport
             | Action::UpgradeReport
+            | Action::SnapshotsList
             | Action::UpgradeSettings
             | Action::ComponentStore
             | Action::RestoreList
@@ -244,6 +264,13 @@ impl Action {
 
     fn needs_admin(self) -> bool {
         rewind_os_engine::tool(self.request().id()).is_some_and(|t| t.admin == AdminNeed::Yes)
+    }
+
+    /// Asks the system for the password itself (one request with rights), so it is not
+    /// refused for lack of them.
+    fn asks_for_rights(self) -> bool {
+        matches!(self, Action::SnapsClean | Action::SnapshotsClean)
+            && rewind_os_engine::elevated::available()
     }
 }
 
@@ -279,10 +306,7 @@ impl State {
         self.output = None;
         let request = action.request();
         // One password for every old revision, as in the app, instead of one per revision.
-        let request = if action == Action::SnapsClean
-            && !self.elevated
-            && rewind_os_engine::elevated::available()
-        {
+        let request = if action.asks_for_rights() && !self.elevated {
             Request::RunElevated {
                 request: Box::new(request),
             }
@@ -320,7 +344,7 @@ impl State {
         let Some(&action) = actions.get(self.cursor) else {
             return Vec::new();
         };
-        if action.needs_admin() && !self.elevated {
+        if action.needs_admin() && !self.elevated && !action.asks_for_rights() {
             self.output = Some((
                 vec![tr("This needs administrator rights. Start Rewind OS as administrator (with sudo on Linux).").to_owned()],
                 true,
@@ -342,6 +366,38 @@ impl State {
             Ok(Response::Drivers(report)) => (driver_lines(&report), false),
             Ok(Response::Kernels(report)) => (kernel_lines(&report), false),
             Ok(Response::Snaps(report)) => (snap_lines(&report), false),
+            Ok(Response::Snapshots(list)) => {
+                let mut lines = vec![if list.is_empty() {
+                    tr("Time Machine keeps no local snapshots.").to_owned()
+                } else {
+                    trf("{n} local snapshots", &[("n", &list.len().to_string())])
+                }];
+                lines.extend(list.iter().map(|s| {
+                    s.taken
+                        .map(|d| d.format("%Y-%m-%d %H:%M").to_string())
+                        .unwrap_or_else(|| s.date.clone())
+                }));
+                (lines, false)
+            }
+            Ok(Response::SnapshotsDeleted(done)) => {
+                let mut lines = vec![trf(
+                    "Deleted {n} local snapshots.",
+                    &[("n", &done.deleted.to_string())],
+                )];
+                lines.extend(done.failed.iter().map(|(n, why)| format!("{n}: {why}")));
+                let failed = !done.failed.is_empty();
+                (lines, failed)
+            }
+            Ok(Response::Elevated(value)) if value["kind"] == "snapshots_deleted" => (
+                vec![trf(
+                    "Deleted {n} local snapshots.",
+                    &[(
+                        "n",
+                        &value["data"]["deleted"].as_u64().unwrap_or(0).to_string(),
+                    )],
+                )],
+                false,
+            ),
             Ok(Response::Upgrade(report)) => {
                 let mut lines = Vec::new();
                 if report.folders.is_empty() {
@@ -501,7 +557,7 @@ impl State {
             if a.question().is_some() {
                 tags.push(Span::styled(tr("Asks first"), style::warn()));
             }
-            if a.needs_admin() && !self.elevated {
+            if a.needs_admin() && !self.elevated && !a.asks_for_rights() {
                 if !tags.is_empty() {
                     tags.push(Span::raw(" · "));
                 }

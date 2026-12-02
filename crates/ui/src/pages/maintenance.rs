@@ -21,6 +21,7 @@ enum Action {
     KernelsClean,
     SnapsClean,
     DockerClean,
+    SnapshotsClean,
 }
 
 fn available(id: &str) -> bool {
@@ -44,6 +45,8 @@ pub struct State {
     docker: Option<rewind_os_engine::docker::Report>,
     /// What the last Windows update left, once checked.
     upgrade: Option<rewind_os_engine::upgrade::Report>,
+    /// Time Machine's local snapshots, once checked (macOS).
+    snapshots: Option<Vec<rewind_os_engine::snapshots::Snapshot>>,
 }
 
 impl State {
@@ -65,6 +68,14 @@ impl State {
                     if let Some(message) = value["data"].as_str() {
                         shared.info(rewind_os_i18n::tr_text(message));
                     }
+                }
+                Some("snapshots_deleted") => {
+                    let deleted = value["data"]["deleted"].as_u64().unwrap_or(0);
+                    shared.info(trf(
+                        "Deleted {n} local snapshots.",
+                        &[("n", &deleted.to_string())],
+                    ));
+                    self.job = Some(Job::start(&ctx, &shared.engine, Request::SnapshotsList));
                 }
                 Some("snaps_removed") => {
                     let data = &value["data"];
@@ -122,6 +133,14 @@ impl State {
             Some(Ok(Response::Snaps(report))) => self.snaps = Some(report),
             Some(Ok(Response::Docker(report))) => self.docker = Some(report),
             Some(Ok(Response::Upgrade(report))) => self.upgrade = Some(report),
+            Some(Ok(Response::Snapshots(list))) => self.snapshots = Some(list),
+            Some(Ok(Response::SnapshotsDeleted(done))) => {
+                shared.info(trf(
+                    "Deleted {n} local snapshots.",
+                    &[("n", &done.deleted.to_string())],
+                ));
+                self.job = Some(Job::start(&ctx, &shared.engine, Request::SnapshotsList));
+            }
             Some(Ok(Response::DockerCleaned(done))) => {
                 shared.info(trf("Docker freed {size}.", &[("size", &bytes(done.bytes))]));
                 self.output = Some(done.output);
@@ -242,6 +261,13 @@ impl State {
                 card(ui, |ui| {
                     ui.set_width(ui.available_width());
                     self.kernels_card(ui, &ctx, shared);
+                });
+                ui.add_space(t.gap);
+            }
+            if available("snapshots.list") {
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.snapshots_card(ui, &ctx, shared);
                 });
                 ui.add_space(t.gap);
             }
@@ -376,6 +402,12 @@ impl State {
                     Request::KernelsClean {
                         releases: Vec::new(),
                     },
+                ),
+                Action::SnapshotsClean => (
+                    tr("Delete Time Machine's local snapshots?"),
+                    tr(SNAPSHOTS_QUESTION),
+                    tr("Delete"),
+                    Request::SnapshotsClean,
                 ),
                 Action::DockerClean => (
                     tr("Remove Docker's build cache and images without a name?"),
@@ -824,6 +856,55 @@ impl State {
     }
 }
 
+impl State {
+    /// Time Machine's local snapshots: when they were taken, and deleting them (macOS).
+    fn snapshots_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared) {
+        let t = theme::current(ctx);
+        ui.label(
+            RichText::new(tr("Time Machine's local snapshots"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(SNAPSHOTS_ABOUT)).color(t.text_muted));
+        let n = self.snapshots.as_ref().map_or(0, Vec::len);
+        if let Some(list) = &self.snapshots {
+            ui.add_space(4.0);
+            if list.is_empty() {
+                ui.label(tr("Time Machine keeps no local snapshots."));
+            } else {
+                ui.label(
+                    RichText::new(trf("{n} local snapshots", &[("n", &n.to_string())]))
+                        .family(crate::theme::bold()),
+                );
+                for s in list {
+                    let when = s
+                        .taken
+                        .map(|d| d.format("%Y-%m-%d %H:%M").to_string())
+                        .unwrap_or_else(|| s.date.clone());
+                    ui.label(RichText::new(when).small().color(t.text_muted));
+                }
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.job.is_none(), egui::Button::new(tr("Check")))
+                .clicked()
+            {
+                self.job = Some(Job::start(ctx, &shared.engine, Request::SnapshotsList));
+            }
+            let button =
+                widgets::primary_button(ui, tr("Delete snapshots"), self.job.is_none() && n > 0);
+            if self.snapshots.is_none() {
+                button.on_disabled_hover_text(tr("Check first how many there are."));
+            } else if button.clicked() {
+                self.confirm = Some(Action::SnapshotsClean);
+            }
+        });
+    }
+}
+
+const SNAPSHOTS_ABOUT: &str = "While the backup disk is away, Time Machine keeps hourly snapshots on this Mac for up to a day. macOS shows their space as System Data and frees it only when space runs short. Backups on the backup disk are never touched.";
+const SNAPSHOTS_QUESTION: &str = "Every local snapshot of the startup disk is deleted, which frees the space it held. Your backups on the backup disk stay; until the next backup, going back to those hours is no longer possible. macOS asks for your password.";
 const UPGRADE_ABOUT: &str = "A Windows feature update keeps the previous installation (Windows.old) for ten days, to go back, and leaves its working folders. Windows removes them in Settings → System → Storage → Temporary files → Previous Windows installation(s); after that, going back is no longer possible.";
 const DOCKER_ABOUT: &str = "Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.";
 const DOCKER_QUESTION: &str = "Docker removes its build cache and the images without a name. The next build runs its steps again. Containers, volumes and tagged images stay.";

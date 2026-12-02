@@ -413,3 +413,20 @@ fn only_the_update_folders_themselves_are_measured_never_a_link() -> std::io::Re
     }
     Ok(())
 }
+
+#[test]
+fn only_a_time_machine_date_reaches_tmutil() {
+    use rewind_os_engine::safety::is_time_machine_date;
+    assert!(is_time_machine_date("2026-11-30-101530"));
+    for bad in [
+        "",
+        "2026-11-30",
+        "2026-11-30-10153",
+        "-d /Volumes/Backup",
+        "2026-11-30-101530 /",
+        "2026_11_30_101530",
+        "../2026-11-30-1015",
+    ] {
+        assert!(!is_time_machine_date(bad), "{bad}");
+    }
+}

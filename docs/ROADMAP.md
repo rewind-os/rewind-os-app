@@ -118,7 +118,7 @@ Places that keep gigabytes no category reaches yet.
 
 - [x] R5.1 Linux: old Snap revisions (snapd keeps two or three of every snap), removed after a confirmation with one password; the revision in use always stays
 - [ ] R5.2 Linux: Flatpak runtimes no installed app uses any more (waits for a way to list them without removing: `flatpak uninstall --unused` has no dry run)
-- [ ] R5.3 macOS: Time Machine's local snapshots, what they take and deleting them after a confirmation
+- [x] R5.3 macOS: Time Machine's local snapshots, listed with their dates (macOS does not say what each holds) and deleted after a confirmation with one password; Home names them when the startup disk is tight
 - [x] R5.4 Home recommends old kernels, Snap revisions and driver packages when they take 500 MB or more, sooner when the system drive is tight
 - [x] R5.5 Free space over time: each drive's free space recorded when the app runs, a trend on Home and when the drive would fill up at that pace
 - [x] R5.6 Docker, on every system: its build cache and images without a name (what it makes again), removed after a confirmation with Docker's own commands; containers, volumes and tagged images never; Home names it from 2 GB

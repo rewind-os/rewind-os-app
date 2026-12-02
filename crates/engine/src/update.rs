@@ -13,7 +13,10 @@
 //! Installer; a portable copy has its programs replaced in place (the old ones are kept as
 //! `.old` until the next start, and put back if the swap fails). A copy APT, dnf or zypper
 //! installed is updated by that package manager (which checks its own signed repository), only
-//! the `rewind-os` package; Flatpak copies are left to Flatpak.
+//! the `rewind-os` package; Flatpak copies are left to Flatpak. On macOS the `.dmg` is mounted
+//! read-only and the app bundle is replaced the same way: the new one is copied next to it, the
+//! two swapped by renaming (put back if that fails), the old one kept as `.old` until the next
+//! start.
 
 use crate::history::APP_FOLDER;
 use crate::{EngineError, Os, Task};
@@ -43,9 +46,9 @@ pub const FROM_PACKAGE_MANAGER: &str =
     "This copy was installed with the system's package manager; update it from there.";
 pub const NOT_AS_ROOT: &str =
     "Only a copy a package manager installed is updated with administrator rights.";
+pub const OLD_IN_THE_WAY: &str = "A copy of Rewind OS an earlier update left (Rewind OS.app.old) could not be removed; move it to the Trash and update again.";
 pub const FROM_FLATPAK: &str = "This copy is a Flatpak; update it with Flatpak.";
-pub const NOT_ON_MAC: &str =
-    "Updating from the app is not available on macOS yet; download the new version from its page.";
+pub const NOT_ON_MAC: &str = "This copy does not run from an app in a folder like Applications; download the new version from its page.";
 pub const UNKNOWN_PLACE: &str =
     "Rewind OS cannot tell how this copy was installed; download the new version from its page.";
 pub const NO_PACKAGE: &str =
@@ -98,6 +101,8 @@ pub enum Way {
     Portable,
     /// Installed by APT, dnf or zypper: that package manager updates it.
     PackageManager,
+    /// A macOS app bundle: replaced by the one in the release's `.dmg`.
+    DiskImage,
     /// Installed by Flatpak or an unknown package manager, or on a system without self-update.
     Manual,
 }
@@ -431,8 +436,22 @@ pub fn way_of(
                 (Way::Manual, Some(UNKNOWN_PLACE))
             }
         }
-        Os::MacOs => (Way::Manual, Some(NOT_ON_MAC)),
+        Os::MacOs => match bundle_of(exe) {
+            Some(_) => (Way::DiskImage, None),
+            None => (Way::Manual, Some(NOT_ON_MAC)),
+        },
     }
+}
+
+/// The app bundle a macOS program runs from (`…/Rewind OS.app` for
+/// `…/Rewind OS.app/Contents/MacOS/rewind-os`).
+pub fn bundle_of(exe: &Path) -> Option<PathBuf> {
+    let macos = exe.parent()?;
+    let contents = macos.parent()?;
+    let bundle = contents.parent()?;
+    let named = |p: &Path, name: &str| p.file_name().is_some_and(|n| n == name);
+    let is_app = bundle.extension().is_some_and(|e| e == "app");
+    (named(macos, "MacOS") && named(contents, "Contents") && is_app).then(|| bundle.to_path_buf())
 }
 
 /// The release file a copy takes: `arch` as Rust names it (`x86_64`, `aarch64`).
@@ -448,6 +467,8 @@ pub fn package_name(version: &str, os: Os, way: Way, arch: &str) -> Option<Strin
             Some(format!("rewind-os-{version}-windows-{arch}-portable.zip"))
         }
         (Os::Linux, Way::Portable) => Some(format!("rewind-os-{version}-linux-{arch}.tar.gz")),
+        // One universal app for Apple silicon and Intel.
+        (Os::MacOs, Way::DiskImage) => Some(format!("rewind-os-{version}-macos-universal.dmg")),
         _ => None,
     }
 }
@@ -553,9 +574,72 @@ pub fn replace_programs(dir: &Path, new: &Path, names: &[String]) -> Result<(), 
     outcome
 }
 
+/// The name the replaced app bundle keeps until the next start (`Rewind OS.app.old`).
+fn old_bundle(bundle: &Path) -> Option<PathBuf> {
+    let name = bundle.file_name()?.to_str()?;
+    Some(bundle.with_file_name(format!("{name}.old")))
+}
+
+/// Replaces the app bundle `bundle` with `new`: `new` is copied next to it first (with `ditto`,
+/// which keeps its signature and attributes), then the two are swapped by renaming. If the
+/// second rename fails, the old bundle is put back. Nothing changes when the copy fails.
+pub fn replace_bundle(bundle: &Path, new: &Path) -> Result<(), EngineError> {
+    let old = old_bundle(bundle).ok_or(EngineError::Refused(NOT_ON_MAC))?;
+    let name = bundle
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or(EngineError::Refused(NOT_ON_MAC))?;
+    let staged = bundle.with_file_name(format!(".{name}.new"));
+    let io = |path: &Path| {
+        let path = path.to_path_buf();
+        move |source| EngineError::Io { path, source }
+    };
+    // What an earlier update left must go first; if it cannot, nothing is touched.
+    remove_bundle_safely(&old);
+    if std::fs::symlink_metadata(&old).is_ok() {
+        return Err(EngineError::Refused(OLD_IN_THE_WAY));
+    }
+    remove_bundle_safely(&staged);
+    let new_text = new.to_string_lossy().into_owned();
+    let staged_text = staged.to_string_lossy().into_owned();
+    if let Err(e) = rewind_os_platform::process::run_checked("ditto", &[&new_text, &staged_text]) {
+        remove_bundle_safely(&staged);
+        return Err(e.into());
+    }
+    if let Err(e) = std::fs::rename(bundle, &old).map_err(io(bundle)) {
+        remove_bundle_safely(&staged);
+        return Err(e);
+    }
+    if let Err(e) = std::fs::rename(&staged, bundle).map_err(io(&staged)) {
+        let _ = std::fs::rename(&old, bundle);
+        remove_bundle_safely(&staged);
+        return Err(e);
+    }
+    Ok(())
+}
+
+/// Removes an app bundle Rewind OS left next to its own (`.old`, or a copy it did not finish),
+/// only through the safety guard.
+fn remove_bundle_safely(path: &Path) {
+    let ours = path.file_name().and_then(|n| n.to_str()).is_some_and(|n| {
+        n.ends_with(".app.old") || (n.starts_with('.') && n.ends_with(".app.new"))
+    });
+    if ours && path.is_dir() && crate::safety::removal_refusal(path).is_none() {
+        let _ = std::fs::remove_dir_all(path);
+    }
+}
+
 /// Removes what an update left behind: the programs a portable copy replaced (`.old`, next to
-/// the running one) and the downloads in the temporary folder. Both pass the safety guard.
+/// the running one), the app bundle an update replaced on macOS, and the downloads in the
+/// temporary folder. All pass the safety guard.
 pub fn tidy() {
+    if let Some(old) = std::env::current_exe()
+        .ok()
+        .and_then(|exe| bundle_of(&exe))
+        .and_then(|b| old_bundle(&b))
+    {
+        remove_bundle_safely(&old);
+    }
     if let Some(dir) = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
@@ -714,6 +798,43 @@ pub fn install(restart: bool, task: &Task) -> Result<Installed, EngineError> {
                 version,
                 way: Way::Portable,
                 folder: Some(dir),
+                restarting: restart,
+            })
+        }
+        Way::DiskImage => {
+            let bundle = bundle_of(&exe).ok_or(EngineError::Refused(NOT_ON_MAC))?;
+            let mount = work.join("mount");
+            std::fs::create_dir_all(&mount).map_err(io(&mount))?;
+            let mount_text = mount.to_string_lossy().into_owned();
+            let file_text = file.to_string_lossy().into_owned();
+            rewind_os_platform::process::run_checked(
+                "hdiutil",
+                &[
+                    "attach",
+                    "-nobrowse",
+                    "-readonly",
+                    "-noautoopen",
+                    "-mountpoint",
+                    &mount_text,
+                    &file_text,
+                ],
+            )?;
+            let new_app = mount.join("Rewind OS.app");
+            let swapped = if new_app.is_dir() {
+                replace_bundle(&bundle, &new_app)
+            } else {
+                Err(EngineError::Refused(INCOMPLETE_PACKAGE))
+            };
+            let _ = rewind_os_platform::process::run("hdiutil", &["detach", &mount_text, "-quiet"]);
+            swapped?;
+            if restart {
+                let bundle_text = bundle.to_string_lossy().into_owned();
+                rewind_os_platform::process::start(Path::new("open"), &["-n", &bundle_text])?;
+            }
+            Ok(Installed {
+                version,
+                way: Way::DiskImage,
+                folder: Some(bundle),
                 restarting: restart,
             })
         }

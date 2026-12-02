@@ -93,6 +93,7 @@ Ids are `R<milestone>.<n>`. `- [ ]` is pending, `- [x]` is done.
 - [x] R3.18 A larger first window (1360 × 880) that opens next time at the size, place and state it was closed with; never larger than the screen
 - [x] R3.19 Home suggests the scheduled cleanup while it is off and safe junk keeps coming (300 MB or more), leading to junk cleanup where it is turned on
 - [x] R3.20 Linux: a copy installed with APT, dnf or zypper updates from the app through that package manager, only the `rewind-os` package, with one password
+- [x] R3.21 macOS: the app updates itself from the signed `.dmg` (mounted read-only, the bundle copied with `ditto` and swapped by renaming, the old one kept until the next start)
 
 ## R4 — A terminal interface
 

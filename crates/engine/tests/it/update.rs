@@ -248,6 +248,17 @@ fn copies_from_the_package_manager_or_flatpak_are_left_to_them() {
         .0,
         Way::Manual
     );
+    // The app bundle's own program takes the .dmg.
+    assert_eq!(
+        way_of(
+            Path::new("/Applications/Rewind OS.app/Contents/MacOS/rewind-os"),
+            Os::MacOs,
+            &pf,
+            false,
+            None
+        ),
+        (Way::DiskImage, None)
+    );
 }
 
 #[test]
@@ -260,6 +271,8 @@ fn each_way_takes_its_own_package_and_others_none() {
     assert!(tar.is_some_and(|n| n.ends_with("-linux-x64.tar.gz")));
     assert!(package_name("1.2.3", Os::Linux, Way::Manual, "x86_64").is_none());
     assert!(package_name("1.2.3", Os::MacOs, Way::Portable, "aarch64").is_none());
+    let dmg = package_name("1.2.3", Os::MacOs, Way::DiskImage, "x86_64");
+    assert_eq!(dmg.as_deref(), Some("rewind-os-1.2.3-macos-universal.dmg"));
     assert!(package_name("1.2.3", Os::Windows, Way::Portable, "riscv64").is_none());
 }
 
@@ -375,4 +388,83 @@ fn a_copy_apt_dnf_or_zypper_installed_is_updated_by_them_only_for_rewind_os() {
         .0,
         Way::Portable
     );
+}
+
+/// On a Mac, with its own `ditto`: the bundle is replaced whole, the old one kept as `.old`,
+/// and a second update replaces that `.old`.
+#[cfg(target_os = "macos")]
+#[test]
+fn the_app_bundle_is_swapped_whole_and_the_old_one_kept_until_the_next_start()
+-> Result<(), Box<dyn std::error::Error>> {
+    use rewind_os_engine::update::replace_bundle;
+    // In the home folder, as an installed app would be: the safety guard never removes
+    // anything under /var, where the system's temporary folder is.
+    let home = std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .ok_or("no home")?;
+    let root = tempfile::tempdir_in(home)?;
+    let app = root.path().join("Applications/Rewind OS.app");
+    let bundle = |dir: &Path, version: &str| -> std::io::Result<()> {
+        std::fs::create_dir_all(dir.join("Contents/MacOS"))?;
+        std::fs::write(dir.join("Contents/MacOS/rewind-os"), version)
+    };
+    bundle(&app, "old")?;
+    for version in ["new", "newer"] {
+        let new = root.path().join(format!("mount-{version}/Rewind OS.app"));
+        bundle(&new, version)?;
+        replace_bundle(&app, &new)?;
+        assert_eq!(
+            std::fs::read_to_string(app.join("Contents/MacOS/rewind-os"))?,
+            version
+        );
+        assert!(root.path().join("Applications/Rewind OS.app.old").is_dir());
+        // The mounted image is only read.
+        assert!(new.join("Contents/MacOS/rewind-os").is_file());
+    }
+    Ok(())
+}
+
+#[test]
+fn only_a_program_inside_an_app_bundle_has_one() {
+    use rewind_os_engine::update::bundle_of;
+    assert_eq!(
+        bundle_of(Path::new(
+            "/Applications/Rewind OS.app/Contents/MacOS/rewind-os-cli"
+        )),
+        Some(PathBuf::from("/Applications/Rewind OS.app"))
+    );
+    assert_eq!(bundle_of(Path::new("/usr/local/bin/rewind-os-cli")), None);
+    assert_eq!(
+        bundle_of(Path::new("/Applications/Rewind OS/Contents/MacOS/x")),
+        None
+    );
+}
+
+/// On a Mac: where an earlier `.old` cannot be removed (the system's temporary folder, which the
+/// safety guard never empties), the update refuses before touching anything.
+#[cfg(target_os = "macos")]
+#[test]
+fn an_old_copy_in_the_way_stops_the_update_before_anything_changes()
+-> Result<(), Box<dyn std::error::Error>> {
+    use rewind_os_engine::update::replace_bundle;
+    let root = tempfile::tempdir()?;
+    let app = root.path().join("Rewind OS.app");
+    let bundle = |dir: &Path, version: &str| -> std::io::Result<()> {
+        std::fs::create_dir_all(dir.join("Contents/MacOS"))?;
+        std::fs::write(dir.join("Contents/MacOS/rewind-os"), version)
+    };
+    bundle(&app, "installed")?;
+    bundle(
+        &root.path().join("Rewind OS.app.old"),
+        "left by an earlier update",
+    )?;
+    let new = root.path().join("mount/Rewind OS.app");
+    bundle(&new, "new")?;
+    assert!(replace_bundle(&app, &new).is_err());
+    assert_eq!(
+        std::fs::read_to_string(app.join("Contents/MacOS/rewind-os"))?,
+        "installed"
+    );
+    assert!(!root.path().join(".Rewind OS.app.new").exists());
+    Ok(())
 }

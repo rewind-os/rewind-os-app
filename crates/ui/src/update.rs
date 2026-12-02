@@ -209,7 +209,18 @@ impl Notice {
             .status
             .as_ref()
             .is_some_and(|s| s.way == Way::PackageManager);
-        let body = if packaged {
+        let bundle = self
+            .status
+            .as_ref()
+            .filter(|s| s.way == Way::DiskImage)
+            .and_then(|_| std::env::current_exe().ok())
+            .and_then(|exe| update::bundle_of(&exe));
+        let body = if let Some(bundle) = bundle {
+            trf(
+                "Rewind OS downloads version {version} from GitHub, checks that the Rewind OS project signed it, replaces {app} with it and opens again. If anything fails, this version stays.",
+                &[("version", version), ("app", &bundle.display().to_string())],
+            )
+        } else if packaged {
             trf(
                 "The system's package manager updates Rewind OS to version {version}, and only Rewind OS, from the signed repository it was installed from. The system asks for your password; then Rewind OS opens again.",
                 &[("version", version)],

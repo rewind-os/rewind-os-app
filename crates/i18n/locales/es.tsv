@@ -654,7 +654,6 @@ Version and new versions	Versión y versiones nuevas
 Download the newer version, check that the Rewind OS project signed it, and install it (the MSI or a portable copy)	Descargar la versión nueva, comprobar que la firmó el proyecto Rewind OS e instalarla (el MSI o una copia portable)
 This copy was installed with the system's package manager; update it from there.	Esta copia se instaló con el gestor de paquetes del sistema; actualízala desde ahí.
 This copy is a Flatpak; update it with Flatpak.	Esta copia es un Flatpak; actualízala con Flatpak.
-Updating from the app is not available on macOS yet; download the new version from its page.	Actualizar desde la app aún no está disponible en macOS; descarga la versión nueva desde su página.
 Rewind OS cannot tell how this copy was installed; download the new version from its page.	Rewind OS no sabe cómo se instaló esta copia; descarga la versión nueva desde su página.
 There is no package of the new version for this system; download it from its page.	No hay paquete de la versión nueva para este sistema; descárgala desde su página.
 The new version's checksums are not signed by the Rewind OS project; nothing was installed.	Las sumas de comprobación de la versión nueva no están firmadas por el proyecto Rewind OS; no se ha instalado nada.
@@ -1187,10 +1186,13 @@ Files that would be removed	Archivos que se quitarían
 and {n} smaller files	y {n} archivos más pequeños
 The recycle bin is emptied as a whole; open it to see what is in it.	La papelera se vacía entera; ábrela para ver lo que hay.
 Only administrators can see the files of this category.	Solo los administradores pueden ver los archivos de esta categoría.
-No assistant has connected yet.	Aún no se ha conectado ningún asistente.
-by an assistant	por un asistente
 Updating with the package manager	Actualizando con el gestor de paquetes
 Only a copy a package manager installed is updated with administrator rights.	Solo se actualiza con permisos de administrador una copia instalada con un gestor de paquetes.
 Rewind OS was updated. Open it again to use the new version.	Rewind OS se actualizó. Ábrelo de nuevo para usar la versión nueva.
 The system's package manager updates Rewind OS to version {version}, and only Rewind OS, from the signed repository it was installed from. The system asks for your password; then Rewind OS opens again.	El gestor de paquetes del sistema actualiza Rewind OS a la versión {version}, y solo Rewind OS, desde el repositorio firmado del que se instaló. El sistema te pide la contraseña; después Rewind OS se vuelve a abrir.
 The package manager updated Rewind OS to {version}.	El gestor de paquetes actualizó Rewind OS a {version}.
+Rewind OS downloads version {version} from GitHub, checks that the Rewind OS project signed it, replaces {app} with it and opens again. If anything fails, this version stays.	Rewind OS descarga la versión {version} desde GitHub, comprueba que la firmó el proyecto Rewind OS, reemplaza {app} con ella y se vuelve a abrir. Si algo falla, se queda esta versión.
+This copy does not run from an app in a folder like Applications; download the new version from its page.	Esta copia no se ejecuta desde una app en una carpeta como Aplicaciones; descarga la versión nueva desde su página.
+No assistant has connected yet.	Aún no se ha conectado ningún asistente.
+by an assistant	por un asistente
+A copy of Rewind OS an earlier update left (Rewind OS.app.old) could not be removed; move it to the Trash and update again.	No se pudo quitar una copia de Rewind OS que dejó una actualización anterior (Rewind OS.app.old); muévela a la Papelera y vuelve a actualizar.

@@ -324,3 +324,36 @@ fn what_a_windows_update_left_is_named_from_a_gigabyte() {
     assert!(advice(Some(GB / 2)).is_none());
     assert!(advice(Some(20 * GB)).is_some_and(|r| r.action == Action::Maintenance));
 }
+
+#[test]
+fn the_scheduled_cleanup_is_suggested_only_while_off_and_junk_keeps_coming() {
+    use rewind_os_engine::cleanup::{CategoryReport, WINDOWS};
+    let junk = |bytes| {
+        WINDOWS
+            .iter()
+            .filter(|c| c.selected_by_default && !c.needs_admin)
+            .take(1)
+            .map(|c| CategoryReport {
+                category: *c,
+                files: 10,
+                bytes,
+                present: true,
+                blocked: false,
+                note: None,
+            })
+            .collect::<Vec<_>>()
+    };
+    let advice = |bytes, schedule_off| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            cleanup: junk(bytes),
+            schedule_off,
+            ..Facts::default()
+        })
+        .into_iter()
+        .any(|r| r.action == Action::Schedule)
+    };
+    assert!(advice(2 * GB, true));
+    assert!(!advice(2 * GB, false), "it is on already");
+    assert!(!advice(10 * 1024 * 1024, true), "too little to matter");
+}

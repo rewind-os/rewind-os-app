@@ -73,7 +73,9 @@ fn windows_installed() -> Vec<InstalledProgram> {
     programs.sort_by_key(|p| p.name.to_lowercase());
     let uses = crate::usage::windows_uses();
     for p in &mut programs {
-        p.last_used = program_folder(p).and_then(|f| crate::usage::last_use_in(&f, &uses));
+        p.last_used = program_folder(p)
+            .and_then(|f| crate::usage::last_use_in(&f, &uses))
+            .or_else(|| crate::usage::last_use_named(&p.name, &uses));
     }
     programs
 }

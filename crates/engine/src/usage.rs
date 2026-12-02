@@ -81,6 +81,43 @@ pub fn last_use_in(location: &Path, uses: &[(PathBuf, DateTime<Utc>)]) -> Option
         .max()
 }
 
+/// A program's name as a folder would carry it: without its version or architecture words
+/// (`DaVinci Resolve 21.0 (x64)` -> `davinci resolve`).
+pub fn bare_name(name: &str) -> String {
+    name.split_whitespace()
+        .filter(|w| {
+            let w = w.trim_matches(|c: char| "()[],".contains(c)).to_lowercase();
+            !w.is_empty()
+                && !w.chars().any(|c| c.is_ascii_digit())
+                && !matches!(w.as_str(), "x64" | "x86" | "version" | "64-bit" | "32-bit")
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// The newest use among `uses` whose path has a folder named exactly like the program
+/// (`…\DaVinci Resolve\Resolve.exe` for "DaVinci Resolve 21.0"), for programs whose entry does
+/// not say where they live. Short names are never matched, so `Go` does not take every path
+/// with a `go` folder.
+pub fn last_use_named(name: &str, uses: &[(PathBuf, DateTime<Utc>)]) -> Option<DateTime<Utc>> {
+    let key = bare_name(name);
+    if key.len() < 5 {
+        return None;
+    }
+    uses.iter()
+        .filter(|(path, _)| {
+            let text = path.to_string_lossy().replace('/', "\\");
+            let folders: Vec<&str> = text.split('\\').collect();
+            // The folders only: not the program's file at the end.
+            folders[..folders.len().saturating_sub(1)]
+                .iter()
+                .any(|f| f.to_lowercase() == key)
+        })
+        .map(|(_, at)| *at)
+        .max()
+}
+
 /// The folders UserAssist names by their known-folder id.
 #[cfg(windows)]
 fn known_folder(id: &str) -> Option<PathBuf> {
@@ -206,6 +243,33 @@ mod tests {
         );
         // A drive or a too short place never takes every program's starts.
         assert_eq!(last_use_in(Path::new(r"C:\"), &uses), None);
+    }
+
+    #[test]
+    fn a_program_without_a_folder_is_matched_only_by_a_folder_named_exactly_like_it() {
+        let at = |s: i64| Utc.timestamp_opt(s, 0).single().unwrap_or_default();
+        let uses = vec![
+            (
+                PathBuf::from(r"C:\Program Files\Blackmagic Design\DaVinci Resolve\Resolve.exe"),
+                at(1_700_000_000),
+            ),
+            (
+                PathBuf::from(r"C:\Users\a\Downloads\DaVinci_Resolve_21.0_Windows.exe"),
+                at(1_800_000_000),
+            ),
+            (PathBuf::from(r"C:\Tools\go\bin\go.exe"), at(1_800_000_000)),
+        ];
+        assert_eq!(
+            last_use_named("DaVinci Resolve 21.0 (x64)", &uses),
+            Some(at(1_700_000_000))
+        );
+        // Its installer in Downloads is not the program; a short name matches nothing.
+        assert_eq!(
+            last_use_named("Go Programming Language amd64 go1.23", &uses),
+            None
+        );
+        assert_eq!(last_use_named("Go", &uses), None);
+        assert_eq!(bare_name("7-Zip 25.01 (x64)"), "");
     }
 
     #[test]

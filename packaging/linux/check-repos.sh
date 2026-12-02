@@ -49,7 +49,10 @@ rewind-os-cli --version'
 
 run opensuse/tumbleweed '
 cp /repo/rewind-os.repo /etc/zypp/repos.d/rewind-os.repo
-zypper --non-interactive --quiet --gpg-auto-import-keys install --no-recommends rewind-os
+# 106: one of openSUSE'"'"'s own repositories could not be refreshed (a mirror between syncs),
+# and the install went on without it; rewind-os-cli then shows it is there. Ours failing
+# leaves nothing to install, another code.
+zypper --non-interactive --quiet --gpg-auto-import-keys install --no-recommends rewind-os || [ $? -eq 106 ]
 rewind-os-cli --version'
 
 echo "apt, dnf and zypper installed Rewind OS from $SITE."

@@ -62,6 +62,8 @@ pub enum Action {
     Battery,
     /// Open the maintenance page (old kernels, Snap revisions, driver packages).
     Maintenance,
+    /// Open junk cleanup, where the scheduled cleanup is turned on.
+    Schedule,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -139,6 +141,8 @@ pub struct Facts {
     pub docker: Option<u64>,
     /// What the last Windows feature update left on the system drive.
     pub upgrade_leftovers: Option<u64>,
+    /// The scheduled cleanup is off (known only where it could be read).
+    pub schedule_off: bool,
 }
 
 /// Below this, what updates left behind is not worth a line on Home.
@@ -277,6 +281,19 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
             action: Action::Clean {
                 categories: safe.iter().map(|r| r.category.id.to_owned()).collect(),
             },
+        });
+    }
+
+    // Junk that keeps coming back is what a schedule is for.
+    if safe_total >= 300 * MB && facts.schedule_off {
+        out.push(Recommendation {
+            id: "schedule",
+            level: Level::Tip,
+            title: "Clean the safe categories on their own",
+            detail: "Every week or every four weeks, with the system's own scheduler. Nothing that needs a look or administrator rights is included.",
+            args: Vec::new(),
+            saving: None,
+            action: Action::Schedule,
         });
     }
 
@@ -671,6 +688,10 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .map(|r| r.bytes())
                 .filter(|b| *b > 0)
         });
+        let schedule_off = s.spawn(|| {
+            tool_available("schedule.status")
+                && crate::schedule::status().is_ok_and(|s| s.frequency.is_none())
+        });
         let docker = s.spawn(|| {
             crate::docker::installed()
                 .then(|| crate::docker::report(&crate::Task::new()))
@@ -738,6 +759,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             old_drivers: old_drivers.join().unwrap_or_default(),
             docker: docker.join().unwrap_or_default(),
             upgrade_leftovers: upgrade_leftovers.join().unwrap_or_default(),
+            schedule_off: schedule_off.join().unwrap_or_default(),
         }
     });
     rules(&facts)

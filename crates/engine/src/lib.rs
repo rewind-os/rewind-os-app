@@ -254,6 +254,10 @@ pub const TOOLS: &[ToolSpec] = &[
         "Measure temporary files, caches and other junk by category",
     )
     .admin(AdminNeed::Partly),
+    ToolSpec::new(
+        "cleanup.preview",
+        "List the files cleaning one category would remove, largest first",
+    ),
     ToolSpec::new("cleanup.run", "Delete the chosen junk categories")
         .admin(AdminNeed::Partly)
         .changes(),
@@ -555,6 +559,9 @@ pub enum Request {
     UpdateNotes,
     #[serde(rename = "cleanup.analyze")]
     CleanupAnalyze,
+    /// `category` as `cleanup.analyze` names it.
+    #[serde(rename = "cleanup.preview")]
+    CleanupPreview { category: String },
     #[serde(rename = "cleanup.run")]
     CleanupRun { categories: Vec<String> },
     #[serde(rename = "programs.list")]
@@ -706,6 +713,7 @@ pub enum Response {
     UpdateInstalled(update::Installed),
     CleanupAnalysis(Vec<cleanup::CategoryReport>),
     CleanupDone(Vec<cleanup::CategoryResult>),
+    CleanupPreview(cleanup::Preview),
     Programs(Vec<programs::InstalledProgram>),
     Leftovers(Vec<leftovers::Leftover>),
     RegistryLeftovers(Vec<leftovers::RegistryLeftover>),
@@ -800,6 +808,9 @@ impl Engine {
             )
             .map(Response::Duplicates),
             Request::CleanupAnalyze => Ok(Response::CleanupAnalysis(cleanup::analyze(task))),
+            Request::CleanupPreview { category } => {
+                cleanup::preview(&category, task).map(Response::CleanupPreview)
+            }
             Request::CleanupRun { categories } => {
                 cleanup::run(&categories, task).map(Response::CleanupDone)
             }
@@ -955,6 +966,7 @@ impl Request {
             Request::ListFiles { .. } => "disk.list_files",
             Request::Duplicates { .. } => "disk.duplicates",
             Request::CleanupAnalyze => "cleanup.analyze",
+            Request::CleanupPreview { .. } => "cleanup.preview",
             Request::CleanupRun { .. } => "cleanup.run",
             Request::ProgramsList => "programs.list",
             Request::ProgramUninstall { .. } => "programs.uninstall",

@@ -105,6 +105,7 @@ impl State {
                             | Action::VirtualDisks
                             | Action::RestorePoints
                             | Action::Maintenance => tr("Review"),
+                            Action::Schedule => tr("Set up"),
                         };
                         let button = if r.level == Level::Tip {
                             widgets::row_button(ui, label, true)
@@ -176,6 +177,7 @@ impl State {
                 Action::DiskHealth | Action::Battery => shared.goto = Some(Page::Disks),
                 Action::PowerPlan => shared.goto = Some(Page::Processes),
                 Action::VirtualDisks => shared.goto = Some(Page::VirtualDisks),
+                Action::Schedule => shared.goto = Some(Page::Cleanup),
                 Action::RestorePoints | Action::Maintenance => {
                     shared.goto = Some(Page::Maintenance)
                 }

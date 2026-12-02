@@ -26,6 +26,12 @@ pub struct State {
     schedule_job: Option<Job>,
     schedule: Option<Status>,
     confirming_schedule: Option<Frequency>,
+    /// The files a category would remove, shown in a window: its name and the answer.
+    preview_job: Option<Job>,
+    preview: Option<(
+        &'static str,
+        Option<Result<rewind_os_engine::cleanup::Preview, String>>,
+    )>,
 }
 
 impl State {
@@ -224,6 +230,21 @@ impl State {
                 self.schedule_request(&ctx, shared, Request::ScheduleStatus);
             }
             self.poll_schedule(&ctx, shared);
+            match jobs::finished(&mut self.preview_job, &ctx) {
+                Some(Ok(Response::CleanupPreview(p))) => {
+                    if let Some((_, answer)) = &mut self.preview {
+                        *answer = Some(Ok(p));
+                    }
+                }
+                Some(Ok(_)) => {}
+                Some(Err(err)) => {
+                    if let Some((_, answer)) = &mut self.preview {
+                        *answer = Some(Err(err));
+                    }
+                }
+                None => {}
+            }
+            self.preview_window(&ctx, shared);
         }
         let ctx = ui.ctx().clone();
         let t = theme::current(&ctx);
@@ -346,7 +367,17 @@ impl State {
                             if i > 0 {
                                 ui.separator();
                             }
-                            category_row(ui, report, &mut self.selected);
+                            if category_row(ui, report, &mut self.selected) {
+                                let c = &report.category;
+                                self.preview = Some((c.name, None));
+                                self.preview_job = Some(Job::start(
+                                    ui.ctx(),
+                                    &shared.engine,
+                                    Request::CleanupPreview {
+                                        category: c.id.to_owned(),
+                                    },
+                                ));
+                            }
                         }
                     });
                     ui.add_space(t.gap);
@@ -554,7 +585,98 @@ fn breakdown(ui: &mut egui::Ui, reports: &[CategoryReport], selected_bytes: u64,
     });
 }
 
-fn category_row(ui: &mut egui::Ui, report: &CategoryReport, selected: &mut HashSet<&'static str>) {
+impl State {
+    /// The files cleaning a category would remove, largest first, each one shown in the file
+    /// manager on request.
+    fn preview_window(&mut self, ctx: &egui::Context, shared: &mut Shared) {
+        let Some((name, answer)) = &self.preview else {
+            return;
+        };
+        let t = theme::current(ctx);
+        let mut open = true;
+        let mut reveal = None;
+        egui::Window::new(tr(name))
+            .open(&mut open)
+            .collapsible(false)
+            .default_size([640.0, 460.0])
+            .show(ctx, |ui| match answer {
+                None => {
+                    ui.spinner();
+                }
+                Some(Err(err)) => {
+                    ui.label(RichText::new(err).color(t.text_muted));
+                }
+                Some(Ok(p)) => {
+                    ui.label(
+                        RichText::new(trf(
+                            "{n} files, {size}, would be removed.",
+                            &[
+                                ("n", &count(p.total_files)),
+                                ("size", &bytes(p.total_bytes)),
+                            ],
+                        ))
+                        .family(crate::theme::bold()),
+                    );
+                    if p.total_files > p.files.len() as u64 {
+                        ui.label(
+                            RichText::new(trf(
+                                "The {n} largest are listed.",
+                                &[("n", &p.files.len().to_string())],
+                            ))
+                            .small()
+                            .color(t.text_muted),
+                        );
+                    }
+                    ui.add_space(6.0);
+                    egui::ScrollArea::vertical()
+                        .auto_shrink([false; 2])
+                        .show(ui, |ui| {
+                            for (path, size) in &p.files {
+                                ui.horizontal(|ui| {
+                                    ui.add_sized(
+                                        [80.0, 18.0],
+                                        egui::Label::new(
+                                            RichText::new(bytes(*size))
+                                                .family(crate::theme::bold()),
+                                        ),
+                                    );
+                                    if ui
+                                        .add(
+                                            egui::Label::new(
+                                                RichText::new(path.display().to_string())
+                                                    .small()
+                                                    .color(t.text_muted),
+                                            )
+                                            .truncate()
+                                            .sense(egui::Sense::click()),
+                                        )
+                                        .on_hover_text(tr("Show in the file manager"))
+                                        .clicked()
+                                    {
+                                        reveal = Some(path.clone());
+                                    }
+                                });
+                            }
+                        });
+                }
+            });
+        if let Some(path) = reveal {
+            shared.reveal(path);
+        }
+        if !open {
+            self.preview = None;
+            self.preview_job = None;
+        }
+    }
+}
+
+/// One category: its checkbox, size and kind, and its description. Returns whether the person
+/// asked to see its files.
+fn category_row(
+    ui: &mut egui::Ui,
+    report: &CategoryReport,
+    selected: &mut HashSet<&'static str>,
+) -> bool {
     let t = theme::current(ui.ctx());
     let c = &report.category;
     let enabled = !report.blocked && (report.bytes > 0 || report.files > 0);
@@ -611,7 +733,23 @@ fn category_row(ui: &mut egui::Ui, report: &CategoryReport, selected: &mut HashS
             &[("n", &c.min_age_days.to_string())],
         ));
     }
-    ui.label(RichText::new(description).color(t.text_muted).small());
+    let mut see = false;
+    ui.horizontal_wrapped(|ui| {
+        ui.label(RichText::new(description).color(t.text_muted).small());
+        // The recycle bin is emptied whole, and its own window shows what is in it.
+        let listable = enabled && c.id != "personal.recycle_bin";
+        if listable
+            && ui
+                .add(
+                    egui::Button::new(RichText::new(tr("See the files")).small().color(t.accent))
+                        .frame(false),
+                )
+                .clicked()
+        {
+            see = true;
+        }
+    });
+    see
 }
 
 fn results_card(ui: &mut egui::Ui, results: &[CategoryResult], reports: Option<&[CategoryReport]>) {

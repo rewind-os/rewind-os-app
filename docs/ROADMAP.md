@@ -91,6 +91,7 @@ Ids are `R<milestone>.<n>`. `- [ ]` is pending, `- [x]` is done.
 - [x] R3.16 Optional scheduled cleaning of the categories marked safe (Task Scheduler, a systemd timer, launchd), off until turned on, with a report of each run
 - [x] R3.17 Each system sees only its own: the app hides pages and the CLI hides commands of other systems, texts say Trash and Finder outside Windows, and the CLI reaches the Linux journal too
 - [x] R3.18 A larger first window (1360 × 880) that opens next time at the size, place and state it was closed with; never larger than the screen
+- [x] R3.19 Home suggests the scheduled cleanup while it is off and safe junk keeps coming (300 MB or more), leading to junk cleanup where it is turned on
 
 ## R4 — A terminal interface
 
@@ -127,4 +128,5 @@ What Rewind OS did, and what it keeps, in plain sight.
 
 - [x] R6.1 Activity record: every change that finished (from the app, the CLI, the terminal interface or a scheduled run) kept with when, what and the space it freed; shown on Home with what was freed so far, and with `rewind-os-cli history`
 - [x] R6.2 Put back what Rewind OS moved to the recycle bin (Windows and Linux), from the activity record: the newest copy of each item goes back to its place, never over something that is there again, and what came back no longer counts as freed
+- [x] R6.3 See the files a cleanup category would remove before cleaning, largest first, found exactly as cleaning finds them (`clean show <id>`, "See the files" in the app, `f` in the terminal interface)
 - [x] R6.4 MCP sessions logged (stderr, which clients keep, and `mcp.log` in the data folder): limits, the client that connected, each tool call with its arguments, outcome and time; `rewind-os-cli mcp --log`; changes an assistant made are marked in the activity record

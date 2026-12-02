@@ -31,6 +31,9 @@ pub struct State {
     pub schedule: Option<Status>,
     /// What turning the scheduled cleanup on or off said, and whether it is an error.
     pub schedule_note: Option<(String, bool)>,
+    /// The files of the category under the cursor, shown over the list; `None` inside while
+    /// they are read.
+    pub preview: Option<Option<Result<rewind_os_engine::cleanup::Preview, String>>>,
     started: bool,
 }
 
@@ -87,12 +90,22 @@ impl State {
         (chosen, size)
     }
 
-    /// The confirmation takes every key while it is open.
+    /// The confirmation and the list of files take every key while they are open.
     pub fn captures_keys(&self) -> bool {
-        self.confirming
+        self.confirming || self.preview.is_some()
     }
 
     pub fn key(&mut self, key: KeyEvent, jobs: &Jobs) -> Vec<Effect> {
+        if self.preview.is_some() {
+            if matches!(
+                key.code,
+                KeyCode::Esc | KeyCode::Char('f') | KeyCode::Char('q')
+            ) {
+                self.preview = None;
+                return vec![Effect::Stop(Purpose::Preview)];
+            }
+            return Vec::new();
+        }
         if self.confirming {
             match key.code {
                 KeyCode::Char('y') | KeyCode::Char('Y') => {
@@ -139,6 +152,20 @@ impl State {
             KeyCode::Char('a') => self.defaults(),
             KeyCode::Char('n') => self.selected.clear(),
             KeyCode::Char('r') => return self.analyze(),
+            KeyCode::Char('f') => {
+                if let Some(r) = self.reports.as_ref().and_then(|r| r.get(self.cursor))
+                    && can_pick(r)
+                    && r.category.id != "personal.recycle_bin"
+                {
+                    self.preview = Some(None);
+                    return vec![Effect::Run(
+                        Purpose::Preview,
+                        Request::CleanupPreview {
+                            category: r.category.id.to_owned(),
+                        },
+                    )];
+                }
+            }
             // Undone with the same key, so it acts at once, as the switches in the app do.
             KeyCode::Char('s') if jobs.running(Purpose::ScheduleSet).is_none() => {
                 if let Some(frequency) = self.next_frequency() {
@@ -182,6 +209,16 @@ impl State {
                 // Measured again, so the sizes show what is left.
                 self.analyze()
             }
+            (Purpose::Preview, outcome) => {
+                if self.preview.is_some() {
+                    self.preview = Some(Some(match outcome {
+                        Ok(Response::CleanupPreview(p)) => Ok(p),
+                        Ok(_) => Err(String::new()),
+                        Err(err) => Err(err),
+                    }));
+                }
+                Vec::new()
+            }
             (Purpose::Schedule, Ok(Response::Schedule(status))) => {
                 self.schedule = Some(status);
                 Vec::new()
@@ -206,6 +243,9 @@ impl State {
         if self.confirming {
             return vec![("y", tr("Clean")), ("n", tr("Cancel"))];
         }
+        if self.preview.is_some() {
+            return vec![("Esc", tr("Close"))];
+        }
         if jobs.running(Purpose::Clean).is_some() {
             return vec![("Esc", tr("Stop"))];
         }
@@ -215,6 +255,7 @@ impl State {
             ("a", tr("Suggested")),
             ("n", tr("None")),
             ("Enter", tr("Clean")),
+            ("f", tr("See the files")),
             ("r", tr("Analyze again")),
             ("s", tr("Clean automatically")),
         ]
@@ -371,6 +412,9 @@ impl State {
         if self.confirming {
             self.draw_confirm(frame, area);
         }
+        if let Some(preview) = &self.preview {
+            draw_preview(frame, area, preview);
+        }
     }
 
     /// The scheduled cleanup in one line: how often, and the last run.
@@ -488,6 +532,54 @@ impl State {
             dialog,
         );
     }
+}
+
+/// The files cleaning a category would remove, largest first, over the list.
+fn draw_preview(
+    frame: &mut Frame,
+    area: Rect,
+    preview: &Option<Result<rewind_os_engine::cleanup::Preview, String>>,
+) {
+    let [middle] = Layout::vertical([Constraint::Percentage(80)])
+        .flex(Flex::Center)
+        .areas(area);
+    let [dialog] = Layout::horizontal([Constraint::Percentage(90)])
+        .flex(Flex::Center)
+        .areas(middle);
+    let lines: Vec<Line> = match preview {
+        None => vec![Line::styled(tr("Reading…"), style::muted())],
+        Some(Err(err)) => vec![Line::styled(err.clone(), style::error())],
+        Some(Ok(p)) => {
+            let mut lines = vec![
+                Line::styled(
+                    trf(
+                        "{n} files, {size}, would be removed.",
+                        &[
+                            ("n", &count(p.total_files)),
+                            ("size", &bytes(p.total_bytes)),
+                        ],
+                    ),
+                    style::heading(),
+                ),
+                Line::raw(""),
+            ];
+            lines.extend(p.files.iter().map(|(path, size)| {
+                Line::from(vec![
+                    Span::styled(format!("{:>10}  ", bytes(*size)), style::size()),
+                    Span::raw(path.display().to_string()),
+                ])
+            }));
+            lines
+        }
+    };
+    frame.render_widget(Clear, dialog);
+    frame.render_widget(
+        Paragraph::new(lines).block(Block::bordered().title(Span::styled(
+            tr("Files that would be removed"),
+            style::heading(),
+        ))),
+        dialog,
+    );
 }
 
 /// What the last cleanup freed, kept and skipped, category by category.

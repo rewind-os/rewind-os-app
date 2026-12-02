@@ -11,9 +11,13 @@
 use chrono::{DateTime, TimeZone, Utc};
 use std::path::{Path, PathBuf};
 
-/// Explorer's own list of programs started (not shortcuts, which are the other GUID).
+/// Explorer's own lists: programs started, and shortcuts opened (the Start menu's and the
+/// taskbar's), each name being where the shortcut lives.
 #[cfg(windows)]
-const USER_ASSIST: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\Count";
+const USER_ASSIST: [&str; 2] = [
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\{CEBFF5CD-ACE2-4F4F-9178-9926F41749EA}\Count",
+    r"Software\Microsoft\Windows\CurrentVersion\Explorer\UserAssist\{F4E57C4B-2036-45F0-A9AB-443BCFE33D9F}\Count",
+];
 
 /// ROT13 of the letters; the rest stays (how UserAssist writes its names).
 pub fn rot13(text: &str) -> String {
@@ -85,6 +89,8 @@ pub fn last_use_in(location: &Path, uses: &[(PathBuf, DateTime<Utc>)]) -> Option
 /// (`DaVinci Resolve 21.0 (x64)` -> `davinci resolve`).
 pub fn bare_name(name: &str) -> String {
     name.split_whitespace()
+        // Notes in brackets ("(User)", "(x64)") are not part of the name.
+        .filter(|w| !w.starts_with('(') && !w.starts_with('['))
         .filter(|w| {
             let w = w.trim_matches(|c: char| "()[],".contains(c)).to_lowercase();
             !w.is_empty()
@@ -107,7 +113,18 @@ pub fn last_use_named(name: &str, uses: &[(PathBuf, DateTime<Utc>)]) -> Option<D
     }
     uses.iter()
         .filter(|(path, _)| {
+            // A shortcut named like the program ("Google Chrome.lnk"), or like it without its
+            // maker's name in front ("Visual Studio Code.lnk" for "Microsoft Visual Studio
+            // Code"), when that name has two words at least.
+            // The last part of the path, whichever separator it uses (Windows writes `\`).
             let text = path.to_string_lossy().replace('/', "\\");
+            let file = text.rsplit('\\').next().unwrap_or_default();
+            let lower = file.to_lowercase();
+            if let Some(stem) = lower.strip_suffix(".lnk") {
+                let stem = bare_name(stem);
+                return stem == key
+                    || (stem.split(' ').count() >= 2 && key.ends_with(&format!(" {stem}")));
+            }
             let folders: Vec<&str> = text.split('\\').collect();
             // The folders only: not the program's file at the end.
             folders[..folders.len().saturating_sub(1)]
@@ -139,6 +156,16 @@ fn known_folder(id: &str) -> Option<PathBuf> {
         "5E6C858F-0E22-4760-9AFE-EA3317B67173" => Known::Home.path(),
         "374DE290-123F-4565-9164-39C4925E467B" => Known::Downloads.path(),
         "B4BFCC3A-DB2C-424C-B029-7FE99A87C641" => Known::Home.path().map(|h| h.join("Desktop")),
+        // Where shortcuts live: the Start menu (the person's and everyone's) and the taskbar.
+        "A77F5D77-2E2B-44C3-A6A2-ABA601054A51" => Known::RoamingAppData
+            .path()
+            .map(|r| r.join(r"Microsoft\Windows\Start Menu\Programs")),
+        "0139D44E-6AFE-49F2-8690-3DAFCAE6FFB8" => Known::ProgramData
+            .path()
+            .map(|p| p.join(r"Microsoft\Windows\Start Menu\Programs")),
+        "9E3995AB-1F9C-4F13-B827-48B24B6C7174" => Known::RoamingAppData
+            .path()
+            .map(|r| r.join(r"Microsoft\Internet Explorer\Quick Launch\User Pinned")),
         _ => None,
     }
 }
@@ -147,8 +174,9 @@ fn known_folder(id: &str) -> Option<PathBuf> {
 #[cfg(windows)]
 pub fn windows_uses() -> Vec<(PathBuf, DateTime<Utc>)> {
     use rewind_os_platform::registry::{self, Hive, Value};
-    registry::values(Hive::CurrentUser, USER_ASSIST)
-        .into_iter()
+    USER_ASSIST
+        .iter()
+        .flat_map(|key| registry::values(Hive::CurrentUser, key))
         .filter_map(|(name, value)| match value {
             Value::Binary(bytes) => parse_user_assist(&name, &bytes, &known_folder),
             _ => None,
@@ -270,6 +298,31 @@ mod tests {
         );
         assert_eq!(last_use_named("Go", &uses), None);
         assert_eq!(bare_name("7-Zip 25.01 (x64)"), "");
+        // Shortcuts from the Start menu and the taskbar.
+        let links = vec![
+            (
+                PathBuf::from(r"C:\Start Menu\Programs\Google Chrome.lnk"),
+                at(1_700_000_000),
+            ),
+            (
+                PathBuf::from(r"C:\User Pinned\TaskBar\Visual Studio Code.lnk"),
+                at(1_750_000_000),
+            ),
+            (
+                PathBuf::from(r"C:\Start Menu\Programs\Code.lnk"),
+                at(1_800_000_000),
+            ),
+        ];
+        assert_eq!(
+            last_use_named("Google Chrome", &links),
+            Some(at(1_700_000_000))
+        );
+        assert_eq!(
+            last_use_named("Microsoft Visual Studio Code (User)", &links),
+            Some(at(1_750_000_000))
+        );
+        // One word without the maker's name is too little to tell programs apart.
+        assert_eq!(last_use_named("Microsoft Code Runner", &links), None);
     }
 
     #[test]

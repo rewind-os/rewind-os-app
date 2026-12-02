@@ -229,7 +229,8 @@ sudo rewind-os-cli tui /       # the whole system, with the categories that need
 
 `rewind-os-cli mcp` serves the same tools to an assistant over the Model Context Protocol
 (stdin/stdout). By default it offers only tools that change nothing; folders and changes are
-opened up one flag at a time:
+opened up one flag at a time, and a refused call says which flag would allow it. Nothing that
+opens a window on your desktop (settings pages, Device Manager, the file manager) is offered:
 
 ```sh
 # Claude Code: read-only, may scan your Downloads folder

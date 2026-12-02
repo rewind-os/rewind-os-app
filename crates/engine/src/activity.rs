@@ -81,6 +81,7 @@ pub fn label(tool: &str) -> &'static str {
         "maintenance.hibernation" => "Changed hibernation",
         "maintenance.journal_vacuum" => "Trimmed the system journal",
         "update.install" => "Installed an update",
+        "update.auto" => "Changed the check for new versions",
         "activity.undo" => "Put files back from the recycle bin",
         "leftovers.keep" => "Kept a folder out of the leftovers",
         "leftovers.unkeep" => "Showed a kept folder again",

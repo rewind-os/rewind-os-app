@@ -221,7 +221,7 @@ impl App {
             View::Speed => self.speed.captures_keys(),
             View::Windows => self.lighten.captures_keys(),
             View::Vdisks => self.vdisks.captures_keys(),
-            View::Home => false,
+            View::Home => self.home.captures_keys(),
         }
     }
 
@@ -385,9 +385,12 @@ impl App {
 
     pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) -> Vec<Effect> {
         match purpose {
-            Purpose::Overview | Purpose::Recommendations | Purpose::Activity | Purpose::Undo => {
-                self.home.finished(purpose, outcome)
-            }
+            Purpose::Overview
+            | Purpose::Recommendations
+            | Purpose::Activity
+            | Purpose::Undo
+            | Purpose::UpdateCheck
+            | Purpose::UpdateInstall => self.home.finished(purpose, outcome),
             Purpose::Scan => {
                 self.scan.finished(outcome);
                 Vec::new()

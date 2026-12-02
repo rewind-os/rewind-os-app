@@ -1177,3 +1177,10 @@ What has a number can be put back from the recycle bin: rewind-os-cli history --
 no longer in the recycle bin	ya no está en la papelera
 something is there again, so it stays in the recycle bin	vuelve a haber algo ahí, así que se queda en la papelera
 This computer has no battery.	Este equipo no tiene batería.
+See the files	Ver los archivos
+{n} files, {size}, would be removed.	Se quitarían {n} archivos, {size}.
+The {n} largest are listed.	Se muestran los {n} más grandes.
+Files that would be removed	Archivos que se quitarían
+and {n} smaller files	y {n} archivos más pequeños
+The recycle bin is emptied as a whole; open it to see what is in it.	La papelera se vacía entera; ábrela para ver lo que hay.
+Only administrators can see the files of this category.	Solo los administradores pueden ver los archivos de esta categoría.

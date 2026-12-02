@@ -16,6 +16,7 @@ pub enum Purpose {
     Scan,
     Analyze,
     Clean,
+    Preview,
     Startup,
     StartupSet,
     Programs,

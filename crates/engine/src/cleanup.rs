@@ -759,6 +759,85 @@ pub fn superseded(paths: &[PathBuf]) -> Vec<PathBuf> {
         .collect()
 }
 
+/// Files a preview lists, largest first.
+const PREVIEWED: usize = 200;
+
+/// What cleaning a category would remove: its largest files, and how many there are in all.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Preview {
+    pub id: String,
+    /// Largest first, at most a couple of hundred.
+    pub files: Vec<(PathBuf, u64)>,
+    pub total_files: u64,
+    pub total_bytes: u64,
+}
+
+/// English reasons; translate with `rewind_os_i18n::tr`.
+pub const PREVIEW_BIN: &str =
+    "The recycle bin is emptied as a whole; open it to see what is in it.";
+pub const PREVIEW_RIGHTS: &str = "Only administrators can see the files of this category.";
+
+/// The files cleaning category `id` would remove on this computer, found exactly as cleaning
+/// finds them.
+pub fn preview(id: &str, task: &Task) -> Result<Preview> {
+    preview_in(
+        categories(),
+        &Places::current(),
+        elevation::is_elevated(),
+        id,
+        task,
+    )
+}
+
+/// [`preview`] against `places`.
+pub fn preview_in(
+    list: &'static [Category],
+    places: &Places,
+    elevated: bool,
+    id: &str,
+    task: &Task,
+) -> Result<Preview> {
+    let category = list
+        .iter()
+        .find(|c| c.id == id)
+        .ok_or_else(|| EngineError::UnknownCategory(id.to_owned()))?;
+    if matches!(category.source, Source::RecycleBin) {
+        return Err(EngineError::Refused(PREVIEW_BIN));
+    }
+    if category.needs_admin && !elevated {
+        return Err(EngineError::Refused(PREVIEW_RIGHTS));
+    }
+    task.set_stage(category.name);
+    let filter = category.filter();
+    let mut all: Vec<(PathBuf, u64)> = Vec::new();
+    for target in category.targets(places) {
+        match category.disposal {
+            Disposal::Delete => {
+                walk::list(&target, &filter, task, &mut |p, bytes| {
+                    all.push((p.to_path_buf(), bytes))
+                });
+            }
+            // Only top-level files go to the recycle bin; folders are left alone.
+            Disposal::RecycleBin if target.is_file() => {
+                walk::list(&target, &filter, task, &mut |p, bytes| {
+                    all.push((p.to_path_buf(), bytes))
+                });
+            }
+            Disposal::RecycleBin => {}
+        }
+    }
+    let total_files = all.len() as u64;
+    let total_bytes = all.iter().map(|(_, b)| b).sum();
+    all.sort_by_key(|(_, b)| std::cmp::Reverse(*b));
+    all.truncate(PREVIEWED);
+    Ok(Preview {
+        id: id.to_owned(),
+        files: all,
+        total_files,
+        total_bytes,
+    })
+}
+
 /// Measures every category of this computer.
 pub fn analyze(task: &Task) -> Vec<CategoryReport> {
     analyze_in(

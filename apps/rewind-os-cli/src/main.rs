@@ -215,6 +215,11 @@ enum Update {
 enum Clean {
     /// Measure every category.
     Analyze,
+    /// List the files cleaning one category would remove, largest first.
+    Show {
+        /// The category's id, from `clean analyze`.
+        category: String,
+    },
     /// Delete the given categories (ids from `clean analyze`); `--defaults` picks the safe set.
     Run {
         categories: Vec<String>,
@@ -831,6 +836,7 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             Request::UpdateInstall { restart: false }
         }
         Command::Clean(Clean::Analyze) => Request::CleanupAnalyze,
+        Command::Clean(Clean::Show { category }) => Request::CleanupPreview { category },
         Command::Clean(Clean::Run {
             mut categories,
             defaults,
@@ -1848,6 +1854,35 @@ fn print_human(response: &Response, top: usize) {
             );
             for (release, why) in &done.failed {
                 eprintln!("{}", paint::warn(format!("{release}: {}", tr_text(why))));
+            }
+        }
+        Response::CleanupPreview(p) => {
+            println!(
+                "{}\n",
+                paint::heading(trf(
+                    "{n} files, {size}, would be removed.",
+                    &[
+                        ("n", &count(p.total_files)),
+                        ("size", &bytes(p.total_bytes))
+                    ],
+                ))
+            );
+            for (path, size) in p.files.iter().take(top) {
+                println!(
+                    "{}  {}",
+                    paint::size(format!("{:>10}", bytes(*size))),
+                    path.display()
+                );
+            }
+            let shown = p.files.len().min(top) as u64;
+            if p.total_files > shown {
+                println!(
+                    "{}",
+                    paint::muted(trf(
+                        "and {n} smaller files",
+                        &[("n", &count(p.total_files - shown))]
+                    ))
+                );
             }
         }
         Response::Activity(report) => {

@@ -150,3 +150,35 @@ fn a_version_is_only_a_trailing_number_with_a_dot() {
     assert_eq!(product_version("2024.1"), None);
     assert_eq!(product_version("Rider2024."), None);
 }
+
+#[test]
+fn the_preview_lists_exactly_what_cleaning_removes_largest_first() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let places = places(root.path());
+    let thumbs = root.path().join("home/.cache/thumbnails");
+    write(&thumbs.join("normal/small.png"), 1000)?;
+    write(&thumbs.join("large/big.png"), 9000)?;
+    write(&root.path().join("home/.cache/other-app/keep.bin"), 50_000)?;
+
+    let preview = cleanup::preview_in(
+        cleanup::LINUX,
+        &places,
+        false,
+        "linux.thumbnails",
+        &Task::new(),
+    )
+    .map_err(std::io::Error::other)?;
+    assert_eq!(preview.total_files, 2);
+    let sizes: Vec<u64> = preview.files.iter().map(|(_, b)| *b).collect();
+    assert_eq!(sizes, [9000, 1000]);
+    assert!(preview.files.iter().all(|(p, _)| p.starts_with(&thumbs)));
+
+    let ids = vec!["linux.thumbnails".to_owned()];
+    let done = cleanup::run_in(cleanup::LINUX, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert_eq!(done[0].bytes, preview.total_bytes);
+    assert_eq!(done[0].files, preview.total_files);
+    // An unknown category is an error, not an empty list.
+    assert!(cleanup::preview_in(cleanup::LINUX, &places, false, "nope", &Task::new()).is_err());
+    Ok(())
+}

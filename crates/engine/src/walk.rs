@@ -136,6 +136,29 @@ fn visit(path: &Path, filter: &Filter, task: &Task, mode: Mode) -> Tally {
     tally
 }
 
+/// Calls `found` with every file under `path` (or `path` itself) that passes `filter`: exactly
+/// the files [`delete`] would remove, found the same way, never through a link.
+pub fn list(path: &Path, filter: &Filter, task: &Task, found: &mut dyn FnMut(&Path, u64)) {
+    if task.is_cancelled() {
+        return;
+    }
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return;
+    };
+    let kind = meta.file_type();
+    if kind.is_file() {
+        if filter.accepts(path, meta.modified().ok()) {
+            found(path, meta.len());
+        }
+    } else if kind.is_dir()
+        && let Ok(entries) = fs::read_dir(path)
+    {
+        for entry in entries.flatten() {
+            list(&entry.path(), filter, task, found);
+        }
+    }
+}
+
 /// A file that is open in another program or read-only stays, and is counted as failed.
 fn remove_file(path: &Path) -> bool {
     fs::remove_file(path).is_ok()

@@ -1180,3 +1180,10 @@ This computer has no battery.	Este equipo no tiene batería.
 Clean the safe categories on their own	Limpiar solas las categorías seguras
 Every week or every four weeks, with the system's own scheduler. Nothing that needs a look or administrator rights is included.	Cada semana o cada cuatro semanas, con el programador del propio sistema. No incluye nada que haya que revisar ni que necesite permisos de administrador.
 Set up	Configurar
+See the files	Ver los archivos
+{n} files, {size}, would be removed.	Se quitarían {n} archivos, {size}.
+The {n} largest are listed.	Se muestran los {n} más grandes.
+Files that would be removed	Archivos que se quitarían
+and {n} smaller files	y {n} archivos más pequeños
+The recycle bin is emptied as a whole; open it to see what is in it.	La papelera se vacía entera; ábrela para ver lo que hay.
+Only administrators can see the files of this category.	Solo los administradores pueden ver los archivos de esta categoría.

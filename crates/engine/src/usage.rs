@@ -6,7 +6,11 @@
 //!   byte 60. Programs started otherwise (services, other programs, a terminal) are not in it,
 //!   so a program without a record has an unknown last use, never "never".
 //! - macOS: Spotlight's `kMDItemLastUsedDate` of the app bundle.
-//! - Linux: nothing reliable; the last use stays unknown.
+//! - Linux (GNOME): GNOME Shell's own record of the apps in use (`gnome-shell/application_state` in
+//!   the user's data folder), with when each app's window was last in use. Its desktop file
+//!   names the package: a Flatpak's id, a Snap's name before `_`, or the package that owns the
+//!   file (`dpkg -S`, `rpm -qf`, `pacman -Qo`). Other desktops keep no such record, so the last
+//!   use stays unknown there.
 
 use chrono::{DateTime, TimeZone, Utc};
 use std::path::{Path, PathBuf};
@@ -189,6 +193,187 @@ pub fn windows_uses() -> Vec<(PathBuf, DateTime<Utc>)> {
     Vec::new()
 }
 
+/// GNOME Shell's record of the apps in use: each desktop file id with the newest time its
+/// window was in use (`<application id="…" … last-seen="<unix seconds>"/>`, once per context).
+pub fn parse_gnome_state(xml: &str) -> Vec<(String, DateTime<Utc>)> {
+    let attribute = |tag: &str, name: &str| -> Option<String> {
+        let start = tag.find(&format!(" {name}=\""))? + name.len() + 3;
+        let rest = tag.get(start..)?;
+        Some(rest.get(..rest.find('"')?)?.to_owned())
+    };
+    let mut all: Vec<(String, DateTime<Utc>)> = Vec::new();
+    for tag in xml.split("<application").skip(1) {
+        let Some(tag) = tag.split('>').next() else {
+            continue;
+        };
+        let Some(id) = attribute(tag, "id").filter(|i| i.ends_with(".desktop")) else {
+            continue;
+        };
+        let Some(at) = attribute(tag, "last-seen")
+            .and_then(|s| s.parse::<i64>().ok())
+            .filter(|s| *s > 0)
+            .and_then(|s| Utc.timestamp_opt(s, 0).single())
+        else {
+            continue;
+        };
+        match all.iter_mut().find(|(i, _)| *i == id) {
+            Some((_, newest)) => *newest = (*newest).max(at),
+            None => all.push((id, at)),
+        }
+    }
+    all
+}
+
+/// The program key (`programs.rs`) a desktop file id may name by itself: a Flatpak's id, or a
+/// Snap's name before `_`. Other packages need the desktop file's owner. A key no installed
+/// program has matches nothing.
+pub fn key_of_desktop_id(id: &str) -> Option<String> {
+    let stem = id.strip_suffix(".desktop")?;
+    if let Some((snap, _app)) = stem.split_once('_') {
+        return Some(format!("snap|{snap}"));
+    }
+    // Flatpak ids are reverse domain names, at least three parts.
+    (stem.split('.').filter(|p| !p.is_empty()).count() >= 3).then(|| format!("flatpak|{stem}"))
+}
+
+/// The package that owns each file, read from `dpkg -S`, `rpm -qf --qf '%{NAME}\n'` or
+/// `pacman -Qo` output (`manager` names which), as `(path, program key)`.
+pub fn parse_owners(manager: &str, paths: &[PathBuf], out: &str) -> Vec<(PathBuf, String)> {
+    match manager {
+        // `pkg[:arch][, other]: /path`; diversions are explained on lines of their own.
+        "apt" => out
+            .lines()
+            .filter_map(|line| {
+                let (packages, path) = line.split_once(": /")?;
+                let package = packages.split(',').next()?.trim();
+                let name = package.split(':').next()?;
+                (!name.contains(' ') && !name.is_empty())
+                    .then(|| (PathBuf::from(format!("/{path}")), format!("apt|{name}")))
+            })
+            .collect(),
+        // One line per path, in order; a path no package owns gets a sentence.
+        "rpm" => paths
+            .iter()
+            .zip(out.lines())
+            .filter(|(_, name)| !name.trim().is_empty() && !name.trim().contains(' '))
+            .map(|(path, name)| (path.clone(), format!("rpm|{}", name.trim())))
+            .collect(),
+        // `/path is owned by pkg version`.
+        "pacman" => out
+            .lines()
+            .filter_map(|line| {
+                let (path, rest) = line.split_once(" is owned by ")?;
+                let name = rest.split_whitespace().next()?;
+                Some((PathBuf::from(path), format!("pacman|{name}")))
+            })
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+/// When each Linux program (by its key in `programs.rs`) was last in use, from GNOME Shell's
+/// record. Empty on other desktops.
+pub fn linux_uses() -> Vec<(String, DateTime<Utc>)> {
+    // Inside the Flatpak bundle the data folder is the sandbox's; GNOME's is the host's.
+    let data = if rewind_os_platform::process::in_flatpak() {
+        std::env::var_os("HOST_XDG_DATA_HOME")
+            .map(PathBuf::from)
+            .or_else(|| {
+                rewind_os_platform::paths::Known::Home
+                    .path()
+                    .map(|h| h.join(".local/share"))
+            })
+    } else {
+        rewind_os_platform::paths::Known::Data.path()
+    };
+    let Some(state) = data.map(|d| d.join("gnome-shell").join("application_state")) else {
+        return Vec::new();
+    };
+    let Ok(xml) = std::fs::read_to_string(state) else {
+        return Vec::new();
+    };
+    let seen = parse_gnome_state(&xml);
+    let mut uses = Vec::new();
+    let mut files: Vec<(PathBuf, DateTime<Utc>)> = Vec::new();
+    for (id, at) in seen {
+        if let Some(key) = key_of_desktop_id(&id) {
+            uses.push((key, at));
+        }
+        // Also for those: an id shaped like a Flatpak's or a Snap's may be a package's.
+        if let Some(file) = desktop_file(&id) {
+            files.push((file, at));
+        }
+    }
+    if files.is_empty() {
+        return uses;
+    }
+    let paths: Vec<PathBuf> = files.iter().map(|(p, _)| p.clone()).collect();
+    let args: Vec<&str> = paths.iter().filter_map(|p| p.to_str()).collect();
+    if args.len() != paths.len() {
+        return uses;
+    }
+    // In the C locale, and read even when the tool fails: it fails when one file has no
+    // owner, and still answers for the others.
+    let ask = |manager: &str, tool: &str, flags: &[&str]| {
+        let mut all = vec!["LC_ALL=C", tool];
+        all.extend_from_slice(flags);
+        all.extend_from_slice(&args);
+        rewind_os_platform::process::run("env", &all)
+            .map(|done| parse_owners(manager, &paths, &done.stdout))
+            .unwrap_or_default()
+    };
+    let mut owners = ask("apt", "dpkg", &["-S"]);
+    if owners.is_empty() {
+        owners = ask("rpm", "rpm", &["-qf", "--qf", "%{NAME}\\n"]);
+    }
+    if owners.is_empty() {
+        owners = ask("pacman", "pacman", &["-Qo"]);
+    }
+    for (path, key) in owners {
+        if let Some((_, at)) = files.iter().find(|(p, _)| *p == path) {
+            uses.push((key, *at));
+        }
+    }
+    uses
+}
+
+/// Where the desktop file with id `id` is, in the system's application folders.
+fn desktop_file(id: &str) -> Option<PathBuf> {
+    if id.contains('/') || id.contains("..") {
+        return None;
+    }
+    // Inside the Flatpak bundle the host's folders are seen under `/run/host`, and the package
+    // tools (run on the host) take the host's own paths.
+    let sandboxed = rewind_os_platform::process::in_flatpak();
+    let dirs = if sandboxed {
+        "/usr/local/share:/usr/share".to_owned()
+    } else {
+        std::env::var("XDG_DATA_DIRS")
+            .ok()
+            .filter(|d| !d.is_empty())
+            .unwrap_or_else(|| "/usr/local/share:/usr/share".to_owned())
+    };
+    dirs.split(':')
+        .filter(|d| d.starts_with('/'))
+        .map(|d| Path::new(d).join("applications").join(id))
+        .find(|p| {
+            let seen = if sandboxed {
+                Path::new("/run/host").join(p.strip_prefix("/").unwrap_or(p))
+            } else {
+                p.clone()
+            };
+            std::fs::symlink_metadata(seen).is_ok_and(|m| m.is_file())
+        })
+}
+
+/// The newest use recorded for the program with `key`.
+pub fn last_use_keyed(key: &str, uses: &[(String, DateTime<Utc>)]) -> Option<DateTime<Utc>> {
+    uses.iter()
+        .filter(|(k, _)| k == key)
+        .map(|(_, at)| *at)
+        .max()
+}
+
 /// Spotlight's last use of a macOS app bundle (`mdls -raw -name kMDItemLastUsedDate`, which
 /// prints `2026-11-30 10:15:30 +0000`, or `(null)`).
 pub fn parse_mdls_date(out: &str) -> Option<DateTime<Utc>> {
@@ -323,6 +508,73 @@ mod tests {
         );
         // One word without the maker's name is too little to tell programs apart.
         assert_eq!(last_use_named("Microsoft Code Runner", &links), None);
+    }
+
+    #[test]
+    fn gnome_s_record_gives_each_app_its_newest_use() {
+        let xml = r#"<?xml version="1.0"?>
+<application-state>
+  <context id="">
+    <application id="org.mozilla.firefox.desktop" open-window-count="0" score="5" last-seen="1700000000"/>
+    <application id="code_code.desktop" open-window-count="1" score="9" last-seen="1800000000"/>
+    <application id="window:3" open-window-count="1" score="1" last-seen="1900000000"/>
+    <application id="broken.desktop" score="1" last-seen="soon"/>
+  </context>
+  <context id="work">
+    <application id="org.mozilla.firefox.desktop" open-window-count="0" score="2" last-seen="1750000000"/>
+  </context>
+</application-state>"#;
+        let seen = parse_gnome_state(xml);
+        let at = |s: i64| Utc.timestamp_opt(s, 0).single().unwrap_or_default();
+        // Windows without a desktop file and unreadable times are left out.
+        assert_eq!(
+            seen,
+            vec![
+                ("org.mozilla.firefox.desktop".to_owned(), at(1_750_000_000)),
+                ("code_code.desktop".to_owned(), at(1_800_000_000)),
+            ]
+        );
+        assert_eq!(
+            key_of_desktop_id("code_code.desktop").as_deref(),
+            Some("snap|code")
+        );
+        assert_eq!(
+            key_of_desktop_id("org.mozilla.firefox.desktop").as_deref(),
+            Some("flatpak|org.mozilla.firefox")
+        );
+        assert_eq!(key_of_desktop_id("gimp.desktop"), None);
+    }
+
+    #[test]
+    fn desktop_files_are_matched_to_the_package_that_owns_them() {
+        let paths = vec![
+            PathBuf::from("/usr/share/applications/gimp.desktop"),
+            PathBuf::from("/usr/share/applications/stray.desktop"),
+        ];
+        let dpkg = "gimp:amd64: /usr/share/applications/gimp.desktop\n\
+                    dpkg-query: no path found matching pattern /usr/share/applications/stray.desktop\n";
+        assert_eq!(
+            parse_owners("apt", &paths, dpkg),
+            vec![(paths[0].clone(), "apt|gimp".to_owned())]
+        );
+        // rpm answers line by line; an unowned file gets a sentence, not a name.
+        let rpm = "gimp\nfile /usr/share/applications/stray.desktop is not owned by any package\n";
+        assert_eq!(
+            parse_owners("rpm", &paths, rpm),
+            vec![(paths[0].clone(), "rpm|gimp".to_owned())]
+        );
+        let pacman = "/usr/share/applications/gimp.desktop is owned by gimp 2.10.38-1\n";
+        assert_eq!(
+            parse_owners("pacman", &paths, pacman),
+            vec![(paths[0].clone(), "pacman|gimp".to_owned())]
+        );
+        let at = |s: i64| Utc.timestamp_opt(s, 0).single().unwrap_or_default();
+        let uses = vec![
+            ("apt|gimp".to_owned(), at(1)),
+            ("apt|gimp".to_owned(), at(5)),
+        ];
+        assert_eq!(last_use_keyed("apt|gimp", &uses), Some(at(5)));
+        assert_eq!(last_use_keyed("apt|gimp-data", &uses), None);
     }
 
     #[test]

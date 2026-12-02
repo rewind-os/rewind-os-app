@@ -204,7 +204,7 @@ enum Update {
     On,
     /// Stop the desktop app from checking by itself.
     Off,
-    /// Download the newer version, check its signature, and install it (MSI, portable copy, or through APT, dnf or zypper).
+    /// Download the newer version, check its signature, and install it (MSI, portable copy, the macOS app, or through APT, dnf or zypper).
     Install {
         #[arg(long)]
         yes: bool,

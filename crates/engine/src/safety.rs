@@ -776,3 +776,24 @@ pub fn is_ollama_part(root: &Path, path: &Path) -> bool {
     path.strip_prefix(root.join("manifests"))
         .is_ok_and(|rest| rest.components().count() == 4)
 }
+
+/// Whether a Flatpak runtime reference (`org.gnome.Platform/x86_64/46`) may be offered for
+/// removal: a base runtime (`*.Platform` or `*.Sdk`, never an extension such as
+/// `org.freedesktop.Platform.GL.default`), with three parts of plain characters.
+pub fn is_removable_flatpak_runtime(reference: &str) -> bool {
+    let parts: Vec<&str> = reference.split('/').collect();
+    let [id, arch, branch] = parts.as_slice() else {
+        return false;
+    };
+    let plain = |s: &str| {
+        !s.is_empty()
+            && !s.starts_with(['-', '.'])
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+    };
+    plain(id)
+        && plain(arch)
+        && plain(branch)
+        && (id.ends_with(".Platform") || id.ends_with(".Sdk"))
+        && id.split('.').count() >= 3
+}

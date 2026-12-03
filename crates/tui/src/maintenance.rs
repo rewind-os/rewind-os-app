@@ -24,6 +24,8 @@ pub enum Action {
     KernelsClean,
     SnapsList,
     SnapsClean,
+    FlatpakList,
+    FlatpakClean,
     DockerReport,
     DockerClean,
     UpgradeReport,
@@ -41,13 +43,15 @@ pub enum Action {
 }
 
 impl Action {
-    const ALL: [Action; 20] = [
+    const ALL: [Action; 22] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
         Action::KernelsClean,
         Action::SnapsList,
         Action::SnapsClean,
+        Action::FlatpakList,
+        Action::FlatpakClean,
         Action::DockerReport,
         Action::DockerClean,
         Action::UpgradeReport,
@@ -71,6 +75,10 @@ impl Action {
             Action::KernelsList => Request::KernelsList,
             Action::KernelsClean => Request::KernelsClean {
                 releases: Vec::new(),
+            },
+            Action::FlatpakList => Request::FlatpakList,
+            Action::FlatpakClean => Request::FlatpakClean {
+                runtimes: Vec::new(),
             },
             Action::SnapsList => Request::SnapsList,
             Action::SnapsClean => Request::SnapsClean {
@@ -101,6 +109,7 @@ impl Action {
             Action::JournalUsage | Action::JournalVacuum => tr("System journal"),
             Action::KernelsList | Action::KernelsClean => tr("Old kernels"),
             Action::SnapsList | Action::SnapsClean => tr("Old Snap revisions"),
+            Action::FlatpakList | Action::FlatpakClean => tr("Unused Flatpak runtimes"),
             Action::DockerReport | Action::DockerClean => tr("Docker"),
             Action::UpgradeReport | Action::UpgradeSettings => tr("Previous Windows installation"),
             Action::SnapshotsList | Action::SnapshotsClean => tr("Time Machine's local snapshots"),
@@ -119,6 +128,8 @@ impl Action {
             Action::KernelsClean => tr("Remove old kernels"),
             Action::SnapsList => tr("Check"),
             Action::SnapsClean => tr("Remove old revisions"),
+            Action::FlatpakList => tr("Check"),
+            Action::FlatpakClean => tr("Remove unused runtimes"),
             Action::DockerReport => tr("Check"),
             Action::DockerClean => tr("Remove what can be made again"),
             Action::UpgradeReport => tr("Check"),
@@ -143,6 +154,9 @@ impl Action {
             ),
             Action::KernelsList | Action::KernelsClean => tr(
                 "Each kernel update installs the new kernel next to the old ones, in /boot and /lib/modules. The kernel running now and the newest always stay.",
+            ),
+            Action::FlatpakList | Action::FlatpakClean => tr(
+                "When Flatpak apps move to a newer runtime or are uninstalled, the old runtime stays. Only base runtimes no installed app uses and nothing pins are offered; graphics drivers, codecs and themes never are.",
             ),
             Action::SnapsList | Action::SnapsClean => tr(
                 "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.",
@@ -226,6 +240,13 @@ impl Action {
                 ),
                 tr("Remove"),
             ),
+            Action::FlatpakClean => (
+                tr("Remove the Flatpak runtimes no app uses?"),
+                tr(
+                    "Each runtime is removed with flatpak, which refuses one an app still needs and asks for your password for those installed for everyone. An app that needs one later installs it again.",
+                ),
+                tr("Remove"),
+            ),
             Action::RestoreClean => (
                 tr("Delete old restore points?"),
                 tr(
@@ -243,6 +264,7 @@ impl Action {
             Action::JournalUsage
             | Action::KernelsList
             | Action::SnapsList
+            | Action::FlatpakList
             | Action::DockerReport
             | Action::UpgradeReport
             | Action::SnapshotsList
@@ -366,6 +388,23 @@ impl State {
             Ok(Response::Drivers(report)) => (driver_lines(&report), false),
             Ok(Response::Kernels(report)) => (kernel_lines(&report), false),
             Ok(Response::Snaps(report)) => (snap_lines(&report), false),
+            Ok(Response::FlatpakRuntimes(report)) => (flatpak_lines(&report), false),
+            Ok(Response::FlatpakRemoved(done)) => {
+                let mut lines = vec![trf(
+                    "Removed {n} unused runtimes, {size}.",
+                    &[
+                        ("n", &count(done.removed.len() as u64)),
+                        ("size", &bytes(done.bytes)),
+                    ],
+                )];
+                lines.extend(
+                    done.failed
+                        .iter()
+                        .map(|(id, why)| format!("{id}: {}", rewind_os_i18n::tr_text(why))),
+                );
+                let error = !done.failed.is_empty();
+                (lines, error)
+            }
             Ok(Response::Snapshots(list)) => {
                 let mut lines = vec![if list.is_empty() {
                     tr("Time Machine keeps no local snapshots.").to_owned()
@@ -711,6 +750,28 @@ fn removed_lines<'a>(
     lines.extend(failed.map(|(id, why)| format!("{id}: {}", rewind_os_i18n::tr_text(why))));
     let error = lines.len() > 1;
     (lines, error)
+}
+
+/// The Flatpak runtimes no app uses and what they take.
+fn flatpak_lines(report: &rewind_os_engine::flatpak::Report) -> Vec<String> {
+    let mut lines = vec![if report.unused.is_empty() {
+        tr("Every runtime installed is used by an app.").to_owned()
+    } else {
+        trf(
+            "{n} runtimes no app uses take {size}.",
+            &[
+                ("n", &count(report.unused.len() as u64)),
+                ("size", &bytes(report.reclaimable())),
+            ],
+        )
+    }];
+    lines.extend(
+        report
+            .unused
+            .iter()
+            .map(|r| format!("{:>10}  {}", bytes(r.bytes), r.reference)),
+    );
+    lines
 }
 
 /// The old Snap revisions and what they take.

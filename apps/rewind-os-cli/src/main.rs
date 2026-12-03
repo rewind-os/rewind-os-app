@@ -179,6 +179,9 @@ enum Command {
     /// Old revisions Snap keeps of each snap (Linux).
     #[command(subcommand)]
     Snaps(Snaps),
+    /// Flatpak runtimes no installed app uses (Linux).
+    #[command(subcommand)]
+    Flatpak(Flatpak),
     /// Docker's build cache and images without a name.
     #[command(subcommand)]
     Docker(Docker),
@@ -444,6 +447,20 @@ enum Snaps {
 }
 
 #[derive(Subcommand)]
+enum Flatpak {
+    /// The runtimes no installed app uses, and the space they take.
+    List,
+    /// Remove them (Flatpak refuses one an app needs, and asks for the password for those
+    /// installed for everyone).
+    Clean {
+        /// Only these runtimes (`org.gnome.Platform/x86_64/45`), as `flatpak list` names them.
+        runtimes: Vec<String>,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum Restore {
     /// The restore points and shadow copies, and the space they take.
     List,
@@ -519,6 +536,7 @@ const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
     ("drivers", "drivers.list"),
     ("kernels", "kernels.list"),
     ("snaps", "snaps.list"),
+    ("flatpak", "flatpak.list"),
     ("upgrade", "upgrade.report"),
     ("snapshots", "snapshots.list"),
     ("restore", "restore.list"),
@@ -873,6 +891,11 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         Command::Snaps(Snaps::Clean { revisions, yes }) => {
             confirm(yes)?;
             Request::SnapsClean { revisions }
+        }
+        Command::Flatpak(Flatpak::List) => Request::FlatpakList,
+        Command::Flatpak(Flatpak::Clean { runtimes, yes }) => {
+            confirm(yes)?;
+            Request::FlatpakClean { runtimes }
         }
         Command::Restore(Restore::List) => Request::RestoreList,
         Command::Restore(Restore::Clean { yes }) => {
@@ -2250,6 +2273,48 @@ fn print_human(response: &Response, top: usize) {
                         "To give the space back to Windows, compact Docker's virtual disk: rewind-os-cli vdisks compact \"Docker Desktop\" --yes"
                     ))
                 );
+            }
+        }
+        Response::FlatpakRuntimes(report) => {
+            for r in &report.unused {
+                println!(
+                    "{}  {}  {}",
+                    paint::size(format!("{:>10}", bytes(r.bytes))),
+                    r.reference,
+                    paint::muted(&r.installation)
+                );
+            }
+            if report.unused.is_empty() {
+                println!(
+                    "{}",
+                    paint::good(tr("Every runtime installed is used by an app."))
+                );
+            } else {
+                println!(
+                    "\n{}",
+                    paint::heading(trf(
+                        "{n} runtimes no app uses take {size}.",
+                        &[
+                            ("n", &count(report.unused.len() as u64)),
+                            ("size", &bytes(report.reclaimable()))
+                        ],
+                    ))
+                );
+            }
+        }
+        Response::FlatpakRemoved(done) => {
+            println!(
+                "{}",
+                trf(
+                    "Removed {n} unused runtimes, {size}.",
+                    &[
+                        ("n", &count(done.removed.len() as u64)),
+                        ("size", &bytes(done.bytes))
+                    ]
+                )
+            );
+            for (id, why) in &done.failed {
+                println!("{}", paint::warn(format!("{id}: {}", tr_text(why))));
             }
         }
         Response::Snaps(report) => {

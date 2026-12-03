@@ -117,7 +117,7 @@ by keys like k9s, through the same engine requests as the app and the CLI.
 Places that keep gigabytes no category reaches yet.
 
 - [x] R5.1 Linux: old Snap revisions (snapd keeps two or three of every snap), removed after a confirmation with one password; the revision in use always stays
-- [ ] R5.2 Linux: Flatpak runtimes no installed app uses any more (waits for a way to list them without removing: `flatpak uninstall --unused` has no dry run)
+- [x] R5.2 Linux: Flatpak runtimes no installed app uses (`flatpak uninstall --unused` has no dry run, so the candidates are found from `flatpak list`: only base runtimes, `*.Platform` and `*.Sdk`, that no app names and nothing pins; extensions never), removed one at a time with `flatpak uninstall`, which refuses one an app needs; Home names them from 500 MB
 - [x] R5.3 macOS: Time Machine's local snapshots, listed with their dates (macOS does not say what each holds) and deleted after a confirmation with one password; Home names them when the startup disk is tight
 - [x] R5.4 Home recommends old kernels, Snap revisions and driver packages when they take 500 MB or more, sooner when the system drive is tight
 - [x] R5.5 Free space over time: each drive's free space recorded when the app runs, a trend on Home and when the drive would fill up at that pace

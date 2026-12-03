@@ -143,6 +143,8 @@ pub struct Facts {
     /// packages, each as how many and what they take.
     pub old_kernels: Option<(usize, u64)>,
     pub old_snaps: Option<(usize, u64)>,
+    /// Flatpak runtimes no installed app uses: how many and what they take (Linux).
+    pub unused_flatpak_runtimes: Option<(usize, u64)>,
     pub old_drivers: Option<(usize, u64)>,
     /// What Docker could make again (its build cache and images without a name).
     pub docker: Option<u64>,
@@ -517,6 +519,11 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
             "{n} old Snap revisions take {size}",
         ),
         (
+            "unused_flatpak_runtimes",
+            facts.unused_flatpak_runtimes,
+            "{n} Flatpak runtimes no app uses take {size}",
+        ),
+        (
             "old_drivers",
             facts.old_drivers,
             "{n} old driver packages take {size}",
@@ -762,6 +769,12 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .and_then(|r| r.ok())
                 .map(|r| (r.old.len(), r.reclaimable()))
         });
+        let unused_flatpak_runtimes = s.spawn(|| {
+            tool_available("flatpak.list")
+                .then(|| crate::flatpak::list(&crate::Task::new()))
+                .and_then(|r| r.ok())
+                .map(|r| (r.unused.len(), r.reclaimable()))
+        });
         let old_drivers = s.spawn(|| {
             tool_available("drivers.list")
                 .then(|| crate::drivers::list(&crate::Task::new()))
@@ -866,6 +879,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             worn_batteries: worn_batteries.join().unwrap_or_default(),
             old_kernels: old_kernels.join().unwrap_or_default(),
             old_snaps: old_snaps.join().unwrap_or_default(),
+            unused_flatpak_runtimes: unused_flatpak_runtimes.join().unwrap_or_default(),
             old_drivers: old_drivers.join().unwrap_or_default(),
             docker: docker.join().unwrap_or_default(),
             upgrade_leftovers: upgrade_leftovers.join().unwrap_or_default(),

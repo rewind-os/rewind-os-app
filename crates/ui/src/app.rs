@@ -157,6 +157,7 @@ impl Page {
                 "upgrade.report",
                 "kernels.list",
                 "snaps.list",
+                "flatpak.list",
                 "snapshots.list",
             ],
             Page::Disks => &["disk.health", "battery.health"],

@@ -269,10 +269,20 @@ impl Signals {
             // Too short to tell apart from noise; never flag it.
             return true;
         }
+        // An app's updater keeps its downloads next to it (`antigravity-updater` for
+        // "Antigravity IDE"): the name without that part is the app's.
+        let bare = ["-updater", "_updater", "-update", "_update"]
+            .iter()
+            .find_map(|suffix| lower.strip_suffix(suffix))
+            .map(normalize)
+            .filter(|b| b.len() >= 4);
         self.names.iter().any(|name| {
-            *name == norm
-                || (norm.len() >= 4 && name.contains(&norm))
-                || (name.len() >= 4 && norm.contains(name.as_str()))
+            let matches = |folder: &str| {
+                *name == folder
+                    || (folder.len() >= 4 && name.contains(folder))
+                    || (name.len() >= 4 && folder.contains(name.as_str()))
+            };
+            matches(&norm) || bare.as_deref().is_some_and(matches)
         })
     }
 }

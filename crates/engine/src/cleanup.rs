@@ -403,6 +403,7 @@ pub const WINDOWS: &[Category] = &[
     )
     .marked_by("../Update.exe")
     .group(Group::Apps),
+    Category::new(
         "system.driver_installers",
         "Graphics driver installers",
         "What AMD and NVIDIA keep after installing a driver: AMD's unpacked installers in C:\\AMD, and the driver the NVIDIA app downloaded and unpacked. The driver stays installed; a new one is downloaded when it comes out.",

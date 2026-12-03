@@ -282,3 +282,18 @@ fn only_the_driver_installers_go_as_administrator_and_the_nvidia_app_keeps_the_r
     }
     Ok(())
 }
+
+#[test]
+fn stremio_s_cache_goes_and_its_settings_stay() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let places = places(root.path());
+    let server = root.path().join("home/.stremio-server");
+    write(&server.join("stremio-cache/01ea0ae4/0"), 6000)?;
+    write(&server.join("server-settings.json"), 100)?;
+    let ids = vec!["apps.streaming_cache".to_owned()];
+    cleanup::run_in(cleanup::LINUX, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert!(!server.join("stremio-cache/01ea0ae4/0").exists());
+    assert!(server.join("server-settings.json").exists());
+    Ok(())
+}

@@ -374,6 +374,19 @@ pub const WINDOWS: &[Category] = &[
     .group(Group::Developer)
     .risk(Risk::Moderate),
     Category::new(
+        "system.driver_installers",
+        "Graphics driver installers",
+        "What AMD and NVIDIA keep after installing a driver: AMD's unpacked installers in C:\\AMD, and the driver the NVIDIA app downloaded and unpacked. The driver stays installed; a new one is downloaded when it comes out.",
+        &[
+            "{system_drive}/AMD/*",
+            "{system_drive}/NVIDIA/DisplayDriver/*",
+            "{program_data}/NVIDIA Corporation/NVIDIA app/UpdateFramework/ota-artifacts/grd/*",
+            "{program_data}/NVIDIA Corporation/NVIDIA app/UpdateFramework/ota-artifacts/crd/*",
+        ],
+    )
+    .admin()
+    .older_than_days(7),
+    Category::new(
         "personal.old_installers",
         "Old installers in Downloads",
         "Setup programs (.exe, .msi, .msix) in your Downloads folder that are more than 30 days old. They go to the recycle bin.",
@@ -603,10 +616,16 @@ pub struct Places {
 
 impl Places {
     pub fn current() -> Self {
+        // `{system_drive}`: the root of the drive Windows is on (`C:\`), on Windows only.
+        let system_drive = Known::Windows
+            .path()
+            .and_then(|w| w.ancestors().last().map(Path::to_path_buf))
+            .map(|root| ("system_drive", root));
         Self::from_pairs(
             Known::ALL
                 .iter()
-                .filter_map(|k| k.path().map(|p| (k.token(), p))),
+                .filter_map(|k| k.path().map(|p| (k.token(), p)))
+                .chain(system_drive),
         )
     }
 

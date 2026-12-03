@@ -182,3 +182,58 @@ fn the_preview_lists_exactly_what_cleaning_removes_largest_first() -> std::io::R
     assert!(cleanup::preview_in(cleanup::LINUX, &places, false, "nope", &Task::new()).is_err());
     Ok(())
 }
+
+/// Writes a file last changed `days` ago.
+fn write_old(path: &Path, bytes: usize, days: u64) -> std::io::Result<()> {
+    write(path, bytes)?;
+    let when = std::time::SystemTime::now() - std::time::Duration::from_secs(days * 86_400);
+    fs::File::options()
+        .write(true)
+        .open(path)?
+        .set_modified(when)
+}
+
+#[test]
+fn only_the_driver_installers_go_as_administrator_and_the_nvidia_app_keeps_the_rest()
+-> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let drive = root.path().join("C");
+    let program_data = drive.join("ProgramData");
+    let places = Places::from_pairs([
+        ("system_drive", drive.clone()),
+        ("program_data", program_data.clone()),
+    ]);
+    let ota = program_data.join("NVIDIA Corporation/NVIDIA app/UpdateFramework/ota-artifacts");
+    write_old(&drive.join("AMD/Chipset_Software/setup.exe"), 5000, 60)?;
+    write_old(&ota.join("grd/1973/621.14-driver.exe"), 8000, 30)?;
+    write_old(&ota.join("grd/post-processing/1973/setup.exe"), 9000, 30)?;
+    // Just unpacked: an installation may still be running.
+    write(&drive.join("AMD/Fresh/setup.exe"), 4000)?;
+    // The NVIDIA app's own parts stay.
+    write_old(&ota.join("nvapp/state.json"), 100, 30)?;
+    write_old(
+        &program_data.join("NVIDIA Corporation/NVIDIA app/UpdateFramework/plugins/p.dll"),
+        100,
+        30,
+    )?;
+
+    let ids = vec!["system.driver_installers".to_owned()];
+    // Without administrator rights nothing is touched.
+    cleanup::run_in(cleanup::WINDOWS, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert!(drive.join("AMD/Chipset_Software/setup.exe").exists());
+
+    cleanup::run_in(cleanup::WINDOWS, &places, true, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert!(!drive.join("AMD/Chipset_Software/setup.exe").exists());
+    assert!(!ota.join("grd/1973/621.14-driver.exe").exists());
+    assert!(!ota.join("grd/post-processing/1973/setup.exe").exists());
+    for kept in [
+        drive.join("AMD/Fresh/setup.exe"),
+        ota.join("nvapp/state.json"),
+        program_data.join("NVIDIA Corporation/NVIDIA app/UpdateFramework/plugins/p.dll"),
+    ] {
+        assert!(kept.exists(), "{}", kept.display());
+    }
+    Ok(())
+}

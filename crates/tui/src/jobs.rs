@@ -22,6 +22,7 @@ pub enum Purpose {
     Startup,
     StartupSet,
     Programs,
+    Measure,
     Uninstall,
     Duplicates,
     DuplicatesTrash,

@@ -22,6 +22,8 @@ enum Sort {
 pub struct State {
     job: Option<Job>,
     uninstall_job: Option<Job>,
+    /// Measuring each program's folder (`programs.measure`).
+    measure_job: Option<Job>,
     programs: Option<Vec<InstalledProgram>>,
     search: String,
     sort: Sort,
@@ -41,7 +43,7 @@ enum Action {
 
 impl State {
     pub fn busy(&self) -> bool {
-        self.job.is_some() || self.uninstall_job.is_some()
+        self.job.is_some() || self.uninstall_job.is_some() || self.measure_job.is_some()
     }
 
     pub fn ui(&mut self, ui: &mut egui::Ui, shared: &mut Shared) {
@@ -70,6 +72,23 @@ impl State {
             Some(Err(err)) => shared.error(err),
             None => {}
         }
+        let measure_stopped = self
+            .measure_job
+            .as_ref()
+            .is_some_and(|j| j.task.is_cancelled());
+        match jobs::finished(&mut self.measure_job, &ctx) {
+            Some(Ok(Response::Programs(list))) => {
+                shared.info(if measure_stopped {
+                    tr("Measuring stopped. The sizes measured so far are kept.")
+                } else {
+                    tr("Each program's folder was measured.")
+                });
+                self.programs = Some(list);
+            }
+            Some(Ok(_)) => {}
+            Some(Err(err)) => shared.error(err),
+            None => {}
+        }
         match jobs::finished(&mut self.uninstall_job, &ctx) {
             Some(Ok(Response::Done(message))) => {
                 shared.info(tr(message));
@@ -84,7 +103,9 @@ impl State {
             None => {}
         }
         let mut refresh = false;
-        let busy = self.job.is_some();
+        let mut measure = false;
+        let busy = self.job.is_some() || self.measure_job.is_some();
+        let can_measure = rewind_os_engine::tool("programs.measure").is_some_and(|t| t.available());
         page_header_with(
             ui,
             tr("Installed programs"),
@@ -102,6 +123,14 @@ impl State {
                 {
                     shared.goto = Some(Page::Leftovers);
                 }
+                if can_measure {
+                    measure = ui
+                        .add_enabled(!busy, egui::Button::new(tr("Measure sizes")))
+                        .on_hover_text(tr(
+                            "Measures what each program's folder takes on the disk. Installers often report no size, or an old one.",
+                        ))
+                        .clicked();
+                }
                 refresh = ui
                     .add_enabled(!busy, egui::Button::new(tr("Refresh")))
                     .clicked();
@@ -109,6 +138,13 @@ impl State {
         );
         if refresh {
             self.job = Some(Job::start(&ctx, &shared.engine, Request::ProgramsList));
+        }
+        if measure {
+            self.measure_job = Some(Job::start(&ctx, &shared.engine, Request::ProgramsMeasure));
+        }
+        if let Some(job) = &self.measure_job {
+            widgets::job_progress(ui, job, true);
+            ui.add_space(t.gap * 0.5);
         }
         ui.horizontal(|ui| {
             ui.add(
@@ -142,12 +178,13 @@ impl State {
             .collect();
         match self.sort {
             Sort::Name => {}
-            Sort::Size => shown.sort_by_key(|p| std::cmp::Reverse(p.estimated_bytes.unwrap_or(0))),
+            Sort::Size => shown.sort_by_key(|p| std::cmp::Reverse(p.size().unwrap_or(0))),
             Sort::Date => shown.sort_by_key(|p| std::cmp::Reverse(p.installed_on)),
             // Least recently opened first; programs whose last use is unknown at the end.
             Sort::Unused => shown.sort_by_key(|p| (p.last_used.is_none(), p.last_used)),
         }
-        let declared: u64 = shown.iter().filter_map(|p| p.estimated_bytes).sum();
+        let total: u64 = shown.iter().filter_map(|p| p.size()).sum();
+        let measured = shown.iter().any(|p| p.measured_bytes.is_some());
         let recent_since = chrono::Local::now().date_naive() - chrono::Days::new(30);
         let recent = shown
             .iter()
@@ -161,10 +198,17 @@ impl State {
                 &trf("{n} in total", &[("n", &count(programs.len() as u64))]),
                 None,
             ),
+            1 if measured => charts::stat_tile(
+                ui,
+                tr("Size on disk"),
+                &bytes(total),
+                tr("Measured where a program has its own folder"),
+                None,
+            ),
             1 => charts::stat_tile(
                 ui,
                 tr("Size reported by installers"),
-                &bytes(declared),
+                &bytes(total),
                 tr("Often missing or out of date"),
                 None,
             ),
@@ -221,7 +265,7 @@ impl State {
                     if let Some(p) = program.publisher.as_deref().or(program.manager) {
                         line.push(p.to_owned());
                     }
-                    if let Some(size) = program.estimated_bytes {
+                    if let Some(size) = program.size() {
                         line.push(bytes(size));
                     }
                     widgets::card_text(ui, &program.name, &line.join(" · "));
@@ -322,6 +366,9 @@ fn details(
         Scope::User => tr("Only you"),
     };
     widgets::detail_field(ui, tr("Installed for"), scope);
+    if let Some(size) = program.measured_bytes {
+        widgets::detail_field(ui, tr("Size on disk"), bytes(size));
+    }
     if let Some(size) = program.estimated_bytes {
         widgets::detail_field(ui, tr("Size the installer declared"), bytes(size));
     }

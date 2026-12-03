@@ -93,7 +93,12 @@ enum Command {
     #[command(subcommand)]
     Clean(Clean),
     /// Installed programs.
-    Programs,
+    Programs {
+        /// Measure what each program's folder takes on the disk first (Windows); the sizes are
+        /// kept until a program changes version.
+        #[arg(long)]
+        measure: bool,
+    },
     /// Start a program's own uninstaller (KEY from `programs --json`).
     Uninstall {
         key: String,
@@ -518,6 +523,9 @@ fn parse() -> Cli {
             command = command.mut_subcommand(*name, |c| c.hide(true));
         }
     }
+    if !available("programs.measure") {
+        command = command.mut_subcommand("programs", |c| c.mut_arg("measure", |a| a.hide(true)));
+    }
     command = command.mut_subcommand("maintenance", |mut m| {
         for (name, tool) in MAINTENANCE_ONLY_SOME {
             if !available(tool) {
@@ -574,6 +582,12 @@ fn main() -> ExitCode {
             }
             if task.is_cancelled() {
                 // Stopped with Ctrl+C: what was printed is incomplete.
+                if !json && matches!(response, Response::Programs(_)) {
+                    eprintln!(
+                        "{}",
+                        paint::warn(tr("Measuring stopped. The sizes measured so far are kept."))
+                    );
+                }
                 ExitCode::from(130)
             } else {
                 ExitCode::SUCCESS
@@ -902,7 +916,8 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             }
             Request::CleanupRun { categories }
         }
-        Command::Programs => Request::ProgramsList,
+        Command::Programs { measure: true } => Request::ProgramsMeasure,
+        Command::Programs { measure: false } => Request::ProgramsList,
         Command::Uninstall { key, yes } => {
             confirm(yes)?;
             Request::ProgramUninstall { key }
@@ -1373,7 +1388,7 @@ fn print_human(response: &Response, top: usize) {
         }
         Response::Programs(programs) => {
             for p in programs {
-                let size = p.estimated_bytes.map(bytes).unwrap_or_default();
+                let size = p.size().map(bytes).unwrap_or_default();
                 // When it was last opened, where the system records it; blank when unknown.
                 let opened = p
                     .last_used

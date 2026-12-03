@@ -41,6 +41,7 @@ pub fn from_info(bundle: &Path, info_json: &str, scope: Scope) -> Option<Install
         display_icon: None,
         uninstall_command: id,
         estimated_bytes: None,
+        measured_bytes: None,
         installed_on: None,
         scope,
         manager: Some("App"),

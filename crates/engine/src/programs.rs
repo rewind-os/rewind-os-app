@@ -39,6 +39,17 @@ pub struct InstalledProgram {
     /// When it was last opened, where the system records it (`usage.rs`); unknown otherwise,
     /// which never means "never".
     pub last_used: Option<chrono::DateTime<chrono::Utc>>,
+    /// What its folder takes on the disk, when it was measured (`programs.measure`, Windows):
+    /// truer than the size the installer declared.
+    #[serde(default)]
+    pub measured_bytes: Option<u64>,
+}
+
+impl InstalledProgram {
+    /// Its size: measured on the disk when it was, or else what the installer declared.
+    pub fn size(&self) -> Option<u64> {
+        self.measured_bytes.or(self.estimated_bytes)
+    }
 }
 
 fn sources() -> [(Hive, &'static str, &'static str); 3] {
@@ -77,7 +88,169 @@ fn windows_installed() -> Vec<InstalledProgram> {
             .and_then(|f| crate::usage::last_use_in(&f, &uses))
             .or_else(|| crate::usage::last_use_named(&p.name, &uses));
     }
+    let measured = measured_sizes();
+    for p in &mut programs {
+        p.measured_bytes = measured
+            .iter()
+            .find(|m| m.key == p.key && m.version == p.version)
+            .map(|m| m.bytes);
+    }
     programs
+}
+
+/// A size measured on the disk, kept until the program changes version.
+#[derive(Debug, Clone, Serialize, serde::Deserialize)]
+struct Measured {
+    key: String,
+    version: Option<String>,
+    folder: PathBuf,
+    bytes: u64,
+    at: chrono::DateTime<chrono::Utc>,
+}
+
+/// Where measured sizes are kept, on this computer only.
+fn sizes_file() -> Option<PathBuf> {
+    rewind_os_platform::paths::Known::Data.path().map(|data| {
+        data.join(crate::history::APP_FOLDER)
+            .join("program-sizes.json")
+    })
+}
+
+fn measured_sizes() -> Vec<Measured> {
+    sizes_file()
+        .and_then(|f| std::fs::read(f).ok())
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default()
+}
+
+/// Keeps the sizes; written next to the file first, so a crash never leaves half of it. A
+/// failure only means measuring again next time.
+fn save_sizes(all: &[Measured]) {
+    let Some(path) = sizes_file() else {
+        return;
+    };
+    let Ok(json) = serde_json::to_vec_pretty(all) else {
+        return;
+    };
+    if let Some(parent) = path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    let temporary = path.with_extension("json.tmp");
+    if std::fs::write(&temporary, json).is_ok() {
+        let _ = std::fs::rename(&temporary, &path);
+    }
+}
+
+/// Folder names that hold many programs, never one program's own.
+const SHARED_NAMES: &[&str] = &["common", "common files", "steamapps", "programs", "apps"];
+
+/// The folder to measure for a program installed at `location`: never a drive, one of
+/// `roots` (Program Files and the like) or a folder above one, nor a folder named like those
+/// that hold many programs (`Common Files`, Steam's `common`).
+pub fn measurable_folder(location: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
+    let text = location.to_string_lossy();
+    let trimmed = text.trim().trim_matches('"').trim_end_matches(['\\', '/']);
+    if trimmed.is_empty() {
+        return None;
+    }
+    let folder = PathBuf::from(trimmed);
+    // Split on both separators, so a Windows path reads the same wherever this runs.
+    let name = trimmed.rsplit(['\\', '/']).next()?.to_lowercase();
+    if SHARED_NAMES.contains(&name.as_str()) {
+        return None;
+    }
+    let lower = |p: &Path| {
+        p.to_string_lossy()
+            .replace('/', "\\")
+            .trim_end_matches('\\')
+            .to_lowercase()
+    };
+    let this = lower(&folder);
+    let covers_a_root = roots.iter().any(|root| {
+        let root = lower(root);
+        root == this || root.starts_with(&format!("{this}\\"))
+    });
+    (!covers_a_root).then_some(folder)
+}
+
+/// Folders that hold many programs or the system, never measured as one program's.
+fn shared_roots() -> Vec<PathBuf> {
+    use rewind_os_platform::paths::Known;
+    let mut roots: Vec<PathBuf> = [
+        Known::ProgramFiles,
+        Known::ProgramFilesX86,
+        Known::ProgramData,
+        Known::LocalAppData,
+        Known::RoamingAppData,
+        Known::Home,
+        Known::Windows,
+    ]
+    .into_iter()
+    .filter_map(Known::path)
+    .collect();
+    if let Some(local) = Known::LocalAppData.path() {
+        roots.push(local.join("Programs"));
+    }
+    roots
+}
+
+/// Measures the folder of every Windows program that names its own, keeps the sizes until
+/// each program changes version, and lists the programs with them. A folder two programs
+/// name is a maker's, not one program's, and is left out. Stopped part way, what was measured
+/// is kept and the rest keeps its declared size.
+pub fn measure(task: &crate::Task) -> Result<Vec<InstalledProgram>> {
+    if rewind_os_platform::Os::current() != rewind_os_platform::Os::Windows {
+        return Err(EngineError::Unsupported {
+            tool: "programs.measure",
+            os: rewind_os_platform::Os::current().name(),
+        });
+    }
+    let mut programs = windows_installed();
+    let roots = shared_roots();
+    let folders: Vec<Option<PathBuf>> = programs
+        .iter()
+        .map(|p| {
+            p.install_location
+                .as_deref()
+                .and_then(|l| measurable_folder(l, &roots))
+        })
+        .collect();
+    let same = |a: &Path, b: &Path| crate::kept::same(a, b);
+    let mut sizes = measured_sizes();
+    task.set_stage("Measuring each program's folder");
+    for (i, folder) in folders.iter().enumerate() {
+        if task.is_cancelled() {
+            break;
+        }
+        let Some(folder) = folder else {
+            continue;
+        };
+        let shared = folders.iter().flatten().filter(|f| same(f, folder)).count() > 1;
+        if shared || !std::fs::symlink_metadata(folder).is_ok_and(|m| m.is_dir()) {
+            continue;
+        }
+        let Some(program) = programs.get_mut(i) else {
+            continue;
+        };
+        task.set_detail(program.name.clone());
+        let tally = crate::walk::measure(folder, &crate::walk::Filter::default(), task);
+        if task.is_cancelled() {
+            break;
+        }
+        program.measured_bytes = Some(tally.bytes);
+        sizes.retain(|m| m.key != program.key);
+        sizes.push(Measured {
+            key: program.key.clone(),
+            version: program.version.clone(),
+            folder: folder.clone(),
+            bytes: tally.bytes,
+            at: chrono::Utc::now(),
+        });
+    }
+    // Programs no longer installed leave the list.
+    sizes.retain(|m| programs.iter().any(|p| p.key == m.key));
+    save_sizes(&sizes);
+    Ok(programs)
 }
 
 /// The folder a Windows program lives in: its install location, or else the folder of its icon
@@ -141,6 +314,7 @@ fn read(hive: Hive, base: &str, tag: &str, sub: &str) -> Option<InstalledProgram
         },
         manager: None,
         last_used: None,
+        measured_bytes: None,
     })
 }
 
@@ -351,7 +525,48 @@ fn launch(_command: &str) -> Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Launch, split_command};
+    use super::{Launch, measurable_folder, split_command};
+    use std::path::{Path, PathBuf};
+
+    #[test]
+    fn only_a_program_s_own_folder_is_measured() {
+        let roots = vec![
+            PathBuf::from(r"C:\Program Files"),
+            PathBuf::from(r"C:\Program Files (x86)"),
+            PathBuf::from(r"C:\Users\a\AppData\Local"),
+        ];
+        assert_eq!(
+            measurable_folder(
+                Path::new(r"C:\Program Files\FUJIFILM X RAW STUDIO\"),
+                &roots
+            ),
+            Some(PathBuf::from(r"C:\Program Files\FUJIFILM X RAW STUDIO"))
+        );
+        assert!(
+            measurable_folder(
+                Path::new(r"C:\Program Files (x86)\Steam\steamapps\common\Stoneshard"),
+                &roots
+            )
+            .is_some()
+        );
+        // Program Files itself (as one installer declares it), a drive, a folder above a root,
+        // or one that holds many programs: never one program's size.
+        for shared in [
+            r"C:\Program Files\",
+            r"c:\program files",
+            r"C:\",
+            r"C:\Users\a",
+            r"C:\Program Files (x86)\Steam\steamapps\common",
+            r"C:\Program Files\Common Files",
+            "",
+        ] {
+            assert_eq!(
+                measurable_folder(Path::new(shared), &roots),
+                None,
+                "{shared}"
+            );
+        }
+    }
 
     fn split(command: &str, existing: &[&str]) -> Option<Launch> {
         split_command(command, |p| existing.contains(&p))

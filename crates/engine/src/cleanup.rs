@@ -654,10 +654,10 @@ impl Places {
         };
         let (token, tail) = rest.split_once('}')?;
         let base = self.folders.get(token)?;
-        Some(format!(
-            "{}{tail}",
-            glob::Pattern::escape(&base.to_string_lossy())
-        ))
+        // A drive's root ends in a separator (`C:\\`); the template brings its own.
+        let base = base.to_string_lossy();
+        let trimmed = base.trim_end_matches(['\\', '/']);
+        Some(format!("{}{tail}", glob::Pattern::escape(trimmed)))
     }
 
     /// Known folders themselves are never targets, whatever a template says.
@@ -1069,6 +1069,15 @@ fn clean(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_drive_root_expands_without_a_doubled_separator() {
+        let places = Places::from_pairs([("system_drive", PathBuf::from("C:\\"))]);
+        assert_eq!(
+            places.expand("{system_drive}/AMD/*").as_deref(),
+            Some("C:/AMD/*")
+        );
+    }
 
     #[test]
     fn known_folders_and_roots_are_refused() {

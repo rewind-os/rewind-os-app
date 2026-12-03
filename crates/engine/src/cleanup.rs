@@ -71,6 +71,9 @@ enum Source {
     RecycleBin,
 }
 
+/// Picks, among the paths a category's templates match, those that may go.
+type Select = fn(&[PathBuf]) -> Vec<PathBuf>;
+
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct Category {
     pub id: &'static str,
@@ -99,6 +102,9 @@ pub struct Category {
     /// count (`Update.exe` next to a Squirrel app's versions); empty for none.
     #[serde(skip)]
     marker: &'static str,
+    /// Picks, among what the templates match, what may go (old extension versions).
+    #[serde(skip)]
+    select: Option<Select>,
 }
 
 impl Category {
@@ -123,7 +129,14 @@ impl Category {
             skip_prefixes: &[],
             superseded_only: false,
             marker: "",
+            select: None,
         }
+    }
+
+    /// Only what `select` picks among the matches.
+    const fn selected_by(mut self, select: Select) -> Self {
+        self.select = Some(select);
+        self
     }
 
     /// Only entries with `marker` (a path from the entry's folder) next to them.
@@ -194,6 +207,7 @@ const RECYCLE_BIN: Category = Category {
     skip_prefixes: &[],
     superseded_only: false,
     marker: "",
+    select: None,
 };
 
 const BROWSER_NOTE: &str =
@@ -201,6 +215,16 @@ const BROWSER_NOTE: &str =
 const OLD_IDES_NOTE: &str = "JetBrains IDEs (IntelliJ IDEA, PyCharm, Rider…) and Android Studio keep caches, indexes and logs for each version. Those of versions you updated from are no longer used; the newest of each stays, and settings and plugins are elsewhere.";
 const PACKAGES_NOTE: &str = "Downloaded packages kept by package managers such as npm, pip, Cargo and Gradle. They are downloaded again when a project needs them.";
 const STREAMING_NOTE: &str = "What Stremio keeps of the videos it played, to play them again without downloading. It is downloaded again when needed. Close Stremio first; files in use are skipped.";
+const EXTENSIONS_NOTE: &str = "VS Code and the editors built on it (Cursor, VSCodium, Windsurf…) keep the folder of an extension's older version after updating it. Only versions the editor no longer lists as installed go, when a newer one is installed; your extensions and their settings stay.";
+/// Where VS Code and the editors built on it keep their extensions, under the home folder.
+const EDITOR_EXTENSIONS: &[&str] = &[
+    "{home}/.vscode/extensions/*",
+    "{home}/.vscode-insiders/extensions/*",
+    "{home}/.vscode-oss/extensions/*",
+    "{home}/.cursor/extensions/*",
+    "{home}/.windsurf/extensions/*",
+    "{home}/.antigravity/extensions/*",
+];
 const ELECTRON_NOTE: &str =
     "Web caches of apps such as Discord, Slack, Teams and Spotify. Close them first.";
 
@@ -431,6 +455,14 @@ pub const WINDOWS: &[Category] = &[
         &["{roaming_app_data}/stremio/stremio-server/stremio-cache/*"],
     )
     .group(Group::Apps),
+    Category::new(
+        "developer.old_extensions",
+        "Older versions of editor extensions",
+        EXTENSIONS_NOTE,
+        EDITOR_EXTENSIONS,
+    )
+    .selected_by(obsolete_extensions)
+    .group(Group::Developer),
     RECYCLE_BIN,
 ];
 
@@ -581,6 +613,14 @@ pub const LINUX: &[Category] = &[
         &["{home}/.stremio-server/stremio-cache/*"],
     )
     .group(Group::Apps),
+    Category::new(
+        "developer.old_extensions",
+        "Older versions of editor extensions",
+        EXTENSIONS_NOTE,
+        EDITOR_EXTENSIONS,
+    )
+    .selected_by(obsolete_extensions)
+    .group(Group::Developer),
     RECYCLE_BIN,
 ];
 
@@ -640,6 +680,14 @@ pub const MACOS: &[Category] = &[
         &["{home}/Library/Application Support/stremio-server/stremio-cache/*"],
     )
     .group(Group::Apps),
+    Category::new(
+        "developer.old_extensions",
+        "Older versions of editor extensions",
+        EXTENSIONS_NOTE,
+        EDITOR_EXTENSIONS,
+    )
+    .selected_by(obsolete_extensions)
+    .group(Group::Developer),
     RECYCLE_BIN,
 ];
 
@@ -795,6 +843,10 @@ impl Category {
                     })
             })
             .collect::<Vec<_>>();
+        let found = match self.select {
+            Some(select) => select(&found),
+            None => found,
+        };
         if self.superseded_only {
             superseded(&found)
         } else {
@@ -836,6 +888,81 @@ pub fn superseded(paths: &[PathBuf]) -> Vec<PathBuf> {
                 .any(|(_, other, newer)| other == product && newer > version)
         })
         .map(|(p, _, _)| (*p).clone())
+        .collect()
+}
+
+/// The extension folders of VS Code and the editors built on it that the editor no longer
+/// uses: not in its own list of installed extensions (`extensions.json` next to them) while a
+/// newer version of the same extension is. Without a readable list, nothing.
+pub fn obsolete_extensions(paths: &[PathBuf]) -> Vec<PathBuf> {
+    let mut lists: std::collections::HashMap<PathBuf, Vec<(String, Vec<u64>, String)>> =
+        std::collections::HashMap::new();
+    paths
+        .iter()
+        .filter(|path| {
+            let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else {
+                return false;
+            };
+            let name = name.to_string_lossy().to_lowercase();
+            if name.starts_with('.') {
+                return false;
+            }
+            let installed = lists
+                .entry(folder.to_path_buf())
+                .or_insert_with(|| installed_extensions(folder));
+            if installed.iter().any(|(_, _, location)| *location == name) {
+                return false;
+            }
+            installed.iter().any(|(id, version, _)| {
+                extension_version(&name, id).is_some_and(|old| old < *version)
+            })
+        })
+        .cloned()
+        .collect()
+}
+
+/// The version in an extension folder's name (`ms-python.python-2024.2.1-win32-x64`) when it
+/// is one of extension `id`.
+fn extension_version(folder: &str, id: &str) -> Option<Vec<u64>> {
+    let rest = folder.strip_prefix(id)?.strip_prefix('-')?;
+    let version = rest.split('-').next()?;
+    version.split('.').map(|n| n.parse().ok()).collect()
+}
+
+/// The installed extensions an editor lists in `extensions.json`: id, version and folder name,
+/// all in lower case.
+fn installed_extensions(folder: &Path) -> Vec<(String, Vec<u64>, String)> {
+    let Ok(text) = std::fs::read_to_string(folder.join("extensions.json")) else {
+        return Vec::new();
+    };
+    parse_installed_extensions(&text)
+}
+
+/// `extensions.json` as VS Code writes it.
+pub fn parse_installed_extensions(json: &str) -> Vec<(String, Vec<u64>, String)> {
+    let Ok(serde_json::Value::Array(all)) = serde_json::from_str::<serde_json::Value>(json) else {
+        return Vec::new();
+    };
+    all.iter()
+        .filter_map(|e| {
+            let id = e.pointer("/identifier/id")?.as_str()?.to_lowercase();
+            let version: Vec<u64> = e
+                .get("version")?
+                .as_str()?
+                .split(['.', '-'])
+                .map_while(|n| n.parse().ok())
+                .collect();
+            let location = e
+                .get("relativeLocation")
+                .and_then(|l| l.as_str())
+                .map(str::to_owned)
+                .or_else(|| {
+                    let path = e.pointer("/location/path")?.as_str()?;
+                    path.rsplit(['/', '\\']).next().map(str::to_owned)
+                })?
+                .to_lowercase();
+            (!version.is_empty()).then_some((id, version, location))
+        })
         .collect()
 }
 

@@ -297,3 +297,49 @@ fn stremio_s_cache_goes_and_its_settings_stay() -> std::io::Result<()> {
     assert!(server.join("server-settings.json").exists());
     Ok(())
 }
+
+#[test]
+fn only_extension_versions_the_editor_replaced_go() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let places = places(root.path());
+    let ext = root.path().join("home/.vscode/extensions");
+    fs::create_dir_all(&ext)?;
+    fs::write(
+        ext.join("extensions.json"),
+        r#"[{"identifier":{"id":"ms-python.vscode-pylance"},"version":"2024.2.1","relativeLocation":"ms-python.vscode-pylance-2024.2.1"},
+            {"identifier":{"id":"anthropic.claude-code"},"version":"2.1.340","location":{"path":"/c:/Users/a/.vscode/extensions/anthropic.claude-code-2.1.340-win32-x64"}}]"#,
+    )?;
+    let old = [
+        "ms-python.vscode-pylance-2024.1.0",
+        "anthropic.claude-code-2.1.333-win32-x64",
+    ];
+    let kept = [
+        "ms-python.vscode-pylance-2024.2.1",
+        "anthropic.claude-code-2.1.340-win32-x64",
+        // Newer than the installed one: perhaps being installed right now.
+        "ms-python.vscode-pylance-2024.3.0",
+        // An extension the list does not know.
+        "someone.custom-1.0.0",
+        ".04f0805b-6608-4b4a-af06-7234a603240e",
+    ];
+    for name in old.iter().chain(kept.iter()) {
+        write(&ext.join(name).join("package.json"), 2000)?;
+    }
+    // An editor without its list: nothing of it goes.
+    let cursor = root.path().join("home/.cursor/extensions");
+    write(&cursor.join("a.b-1.0.0/package.json"), 2000)?;
+    write(&cursor.join("a.b-2.0.0/package.json"), 2000)?;
+
+    let ids = vec!["developer.old_extensions".to_owned()];
+    cleanup::run_in(cleanup::LINUX, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    for name in old {
+        assert!(!ext.join(name).exists(), "{name}");
+    }
+    for name in kept {
+        assert!(ext.join(name).exists(), "{name}");
+    }
+    assert!(ext.join("extensions.json").exists());
+    assert!(cursor.join("a.b-1.0.0/package.json").exists());
+    Ok(())
+}

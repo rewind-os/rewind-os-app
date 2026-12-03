@@ -137,7 +137,8 @@ pub fn list() -> Vec<StartupEntry> {
             let Some(agent) = read_agent(&path) else {
                 continue;
             };
-            if is_apple(&agent.label) {
+            // Apple's agents, and Rewind OS's own scheduled cleanup (changed in junk cleanup).
+            if is_apple(&agent.label) || agent.label == crate::schedule::LABEL {
                 continue;
             }
             entries.push(StartupEntry {

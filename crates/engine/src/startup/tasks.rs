@@ -77,11 +77,18 @@ pub fn display_name(name: &str) -> String {
     }
 }
 
-/// Turns the script's output into entries. Tasks of `\Microsoft\` are dropped even if listed.
+/// Turns the script's output into entries. Tasks of `\Microsoft\` are dropped even if listed,
+/// and so is Rewind OS's own scheduled cleanup.
 pub fn parse(json: &str, current_user: &str) -> Vec<StartupEntry> {
     let raw: Vec<RawTask> = serde_json::from_str(json.trim()).unwrap_or_default();
     raw.into_iter()
         .filter(|t| !t.path.to_ascii_lowercase().starts_with(r"\microsoft\"))
+        // Rewind OS's own scheduled cleanup is turned on and off in junk cleanup.
+        .filter(|t| {
+            !t.path
+                .to_ascii_lowercase()
+                .starts_with(&crate::schedule::TASK_PATH.to_ascii_lowercase())
+        })
         .map(|t| {
             let user = t.user.rsplit('\\').next().unwrap_or("");
             StartupEntry {

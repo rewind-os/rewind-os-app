@@ -23,10 +23,12 @@ pub const APP_FLAG: &str = "--scheduled-cleanup";
 /// Runs kept in the record.
 const KEPT: usize = 20;
 
-const TASK_PATH: &str = r"\Rewind OS\";
+/// The folder of the scheduled task; the startup list leaves it out (it is changed here).
+pub(crate) const TASK_PATH: &str = r"\Rewind OS\";
 const TASK_NAME: &str = "Cleanup";
 const UNIT: &str = "rewind-os-cleanup";
-const LABEL: &str = "io.github.rewind_os.rewind_os_app.cleanup";
+/// The launchd label of the schedule; the startup list leaves it out (it is changed here).
+pub(crate) const LABEL: &str = "io.github.rewind_os.rewind_os_app.cleanup";
 
 /// English reasons; translate with `rewind_os_i18n::tr`.
 pub const NO_PROGRAM: &str =

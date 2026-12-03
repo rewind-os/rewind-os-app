@@ -142,6 +142,14 @@ mod scheduled_tasks {
     }
 
     #[test]
+    fn rewind_os_s_own_scheduled_cleanup_is_not_a_startup_program() {
+        let own = r#"[{"path":"\\Rewind OS\\Cleanup","name":"Cleanup","state":"Ready","user":"PC\\ana","triggers":["MSFT_TaskWeeklyTrigger"],"command":"C:\\Program Files\\Rewind OS\\rewind-os.exe --scheduled-cleanup"},
+          {"path":"\\Vendor\\Cleanup","name":"Cleanup","state":"Ready","user":"PC\\ana","triggers":[],"command":"vendor.exe"}]"#;
+        let ids: Vec<String> = parse(own, "ana").into_iter().map(|e| e.id).collect();
+        assert_eq!(ids, [r"task|\Vendor\Cleanup"]);
+    }
+
+    #[test]
     fn unexpected_output_lists_nothing() {
         assert!(parse("Get-ScheduledTask : Access denied", "ana").is_empty());
         assert!(parse("", "ana").is_empty());

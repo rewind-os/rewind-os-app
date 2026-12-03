@@ -440,30 +440,30 @@ pub fn rail_item(
 
 pub fn primary_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     let t = theme::current(ui.ctx());
-    ui.add_enabled(
-        enabled,
-        egui::Button::new(
-            RichText::new(text)
-                .color(t.on_accent)
-                .strong()
-                .family(crate::theme::bold()),
-        )
-        .fill(t.accent_fill),
-    )
+    coloured_button(ui, text, enabled, t.accent_fill, t.on_accent)
+}
+
+/// A button in an action colour while it can be pressed; disabled, it looks like any disabled
+/// button, so its colour never says it can be pressed.
+fn coloured_button(
+    ui: &mut Ui,
+    text: &str,
+    enabled: bool,
+    fill: egui::Color32,
+    on_fill: egui::Color32,
+) -> Response {
+    let label = RichText::new(text).strong().family(crate::theme::bold());
+    let button = if enabled {
+        egui::Button::new(label.color(on_fill)).fill(fill)
+    } else {
+        egui::Button::new(label)
+    };
+    ui.add_enabled(enabled, button)
 }
 
 pub fn danger_button(ui: &mut Ui, text: &str, enabled: bool) -> Response {
     let t = theme::current(ui.ctx());
-    ui.add_enabled(
-        enabled,
-        egui::Button::new(
-            RichText::new(text)
-                .color(t.on_danger)
-                .strong()
-                .family(crate::theme::bold()),
-        )
-        .fill(t.danger),
-    )
+    coloured_button(ui, text, enabled, t.danger, t.on_danger)
 }
 
 /// Spinner, stage, counters and a Stop button for a running job. Returns true when the user

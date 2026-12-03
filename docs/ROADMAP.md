@@ -146,3 +146,4 @@ What Rewind OS did, and what it keeps, in plain sight.
 - [x] R7.7 Windows: graphics driver installers AMD and the NVIDIA app keep after installing a driver (`C:\AMD`, the NVIDIA app's downloaded and unpacked driver), as a cleanup category for administrators; the installed driver and the NVIDIA app's own folders stay
 - [x] R7.8 Video streaming cache (Stremio keeps what it played; 4 GB on the test machine) as a cleanup category on every system; its settings stay
 - [x] R7.9 Windows: Chrome's and Edge's on-device AI models (Chrome's takes about 4 GB) as reversible settings in Lighter Windows, through the browsers' own policy, which stops the download and removes the model; Home names Chrome's from 1 GB
+- [x] R7.10 Older versions of editor extensions that VS Code and the editors built on it (Cursor, VSCodium, Windsurf, Antigravity) keep after updating, as a cleanup category on every system, read from each editor's own list of installed extensions

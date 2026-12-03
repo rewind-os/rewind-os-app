@@ -876,3 +876,41 @@ fn an_update_is_installed_only_after_asking_and_only_where_the_copy_can_take_it(
         other => panic!("expected an update, got {other:?}"),
     }
 }
+
+#[test]
+fn uninstalling_a_game_asks_first_and_names_the_one_under_the_cursor() {
+    use rewind_os_engine::games::Game;
+    let game = |id: u32, name: &str, bytes: u64, played: Option<i64>| Game {
+        app_id: id,
+        name: name.to_owned(),
+        folder: PathBuf::from("/games").join(name),
+        bytes,
+        last_played: played.and_then(|s| chrono::DateTime::from_timestamp(s, 0)),
+        store: "Steam",
+    };
+    let mut app = App::new(PathBuf::from("."));
+    let mut keys = vec![KeyCode::Char(':')];
+    keys.extend("games".chars().map(KeyCode::Char));
+    keys.push(KeyCode::Enter);
+    let opened = press(&mut app, &keys);
+    assert!(runs(&opened, Purpose::Games).is_some());
+    app.finished(
+        Purpose::Games,
+        Ok(Response::Games(vec![
+            game(1, "Big", 9_000, Some(1_800_000_000)),
+            game(2, "Old", 1_000, Some(1_500_000_000)),
+            game(3, "Unknown", 500, None),
+        ])),
+    );
+    // Least recently played first: the old one, then the one without a record last.
+    press(&mut app, &[KeyCode::Char('s')]);
+    let names: Vec<&str> = app.games.shown().iter().map(|g| g.name.as_str()).collect();
+    assert_eq!(names, ["Old", "Big", "Unknown"]);
+    // Saying no runs nothing; yes asks Steam about the game under the cursor.
+    assert!(press(&mut app, &[KeyCode::Char('u'), KeyCode::Char('n')]).is_empty());
+    let effects = press(&mut app, &[KeyCode::Char('u'), KeyCode::Char('y')]);
+    assert!(matches!(
+        runs(&effects, Purpose::GameUninstall),
+        Some(Request::GameUninstall { app_id: 2 })
+    ));
+}

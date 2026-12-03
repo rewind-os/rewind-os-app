@@ -393,3 +393,19 @@ fn programs_unused_for_a_year_are_named_only_when_they_take_a_gigabyte() {
     assert!(advice(Some((3, 200 * 1024 * 1024))).is_none());
     assert!(advice(Some((3, 4 * GB))).is_some_and(|r| r.action == Action::UnusedPrograms));
 }
+
+#[test]
+fn games_unplayed_for_a_year_are_named_only_when_they_take_a_gigabyte() {
+    let advice = |unplayed_games| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            unplayed_games,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "unplayed_games")
+    };
+    assert!(advice(None).is_none());
+    assert!(advice(Some((2, 300 * 1024 * 1024))).is_none());
+    assert!(advice(Some((2, 30 * GB))).is_some_and(|r| r.action == Action::Games));
+}

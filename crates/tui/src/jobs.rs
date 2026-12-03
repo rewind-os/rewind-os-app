@@ -24,6 +24,8 @@ pub enum Purpose {
     Programs,
     Measure,
     Uninstall,
+    Games,
+    GameUninstall,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

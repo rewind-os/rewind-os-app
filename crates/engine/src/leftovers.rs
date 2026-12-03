@@ -346,7 +346,7 @@ pub fn plugin_roots(os: rewind_os_platform::Os) -> Vec<PathBuf> {
 }
 
 /// Where Steam keeps its own library on each system.
-fn steam_roots(os: rewind_os_platform::Os) -> Vec<PathBuf> {
+pub(crate) fn steam_roots(os: rewind_os_platform::Os) -> Vec<PathBuf> {
     use rewind_os_platform::Os;
     let home = Known::Home.path();
     match os {

@@ -65,6 +65,7 @@ pub fn label(tool: &str) -> &'static str {
         "files.trash_empty" => "Emptied the recycle bin",
         "dev.clean" => "Removed build folders",
         "programs.uninstall" => "Uninstalled a program",
+        "games.uninstall" => "Asked Steam to uninstall a game",
         "apps.remove" => "Removed preinstalled apps",
         "startup.set" => "Changed a startup program",
         "tweaks.set" => "Changed a Windows setting",

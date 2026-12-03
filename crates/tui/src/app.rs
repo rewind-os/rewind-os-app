@@ -4,8 +4,8 @@
 
 use crate::jobs::{Jobs, Purpose};
 use crate::{
-    build_folders, cleanup, duplicates, health, home, leftovers, lighten, maintenance, processes,
-    programs, scan, speed, startup, style, vdisks,
+    build_folders, cleanup, duplicates, games, health, home, leftovers, lighten, maintenance,
+    processes, programs, scan, speed, startup, style, vdisks,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -32,6 +32,7 @@ pub enum View {
     Cleanup,
     Startup,
     Programs,
+    Games,
     Duplicates,
     Leftovers,
     BuildFolders,
@@ -44,7 +45,7 @@ pub enum View {
 }
 
 impl View {
-    pub const ALL: [View; 14] = [
+    pub const ALL: [View; 15] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -59,6 +60,8 @@ impl View {
         View::Speed,
         View::Windows,
         View::Vdisks,
+        // Last, so the keys of the views before stay as they were.
+        View::Games,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -85,6 +88,7 @@ impl View {
             View::Cleanup => tr("Cleanup"),
             View::Startup => tr("Startup"),
             View::Programs => tr("Programs"),
+            View::Games => tr("Games"),
             View::Duplicates => tr("Duplicates"),
             View::Leftovers => tr("Leftovers"),
             View::BuildFolders => tr("Builds"),
@@ -109,6 +113,7 @@ impl View {
             View::Cleanup => &["cleanup", "clean"],
             View::Startup => &["startup"],
             View::Programs => &["programs", "apps", "uninstall"],
+            View::Games => &["games", "steam"],
             View::Duplicates => &["duplicates", "dupes"],
             View::Leftovers => &["leftovers"],
             View::BuildFolders => &["builds", "dev", "projects"],
@@ -148,6 +153,7 @@ pub struct App {
     pub speed: speed::State,
     pub lighten: lighten::State,
     pub vdisks: vdisks::State,
+    pub games: games::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -173,6 +179,7 @@ impl App {
             speed: speed::State::default(),
             lighten: lighten::State::default(),
             vdisks: vdisks::State::default(),
+            games: games::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -202,6 +209,7 @@ impl App {
             View::Speed => self.speed.open(),
             View::Windows => self.lighten.open(),
             View::Vdisks => self.vdisks.open(),
+            View::Games => self.games.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -221,6 +229,7 @@ impl App {
             View::Speed => self.speed.captures_keys(),
             View::Windows => self.lighten.captures_keys(),
             View::Vdisks => self.vdisks.captures_keys(),
+            View::Games => self.games.captures_keys(),
             View::Home => self.home.captures_keys(),
         }
     }
@@ -308,6 +317,7 @@ impl App {
             View::Speed => self.speed.key(key, jobs),
             View::Windows => self.lighten.key(key, jobs),
             View::Vdisks => self.vdisks.key(key, jobs),
+            View::Games => self.games.key(key, jobs),
         }
     }
 
@@ -433,6 +443,7 @@ impl App {
                 self.lighten.finished(purpose, outcome)
             }
             Purpose::Vdisks | Purpose::Compact => self.vdisks.finished(purpose, outcome),
+            Purpose::Games | Purpose::GameUninstall => self.games.finished(purpose, outcome),
         }
     }
 
@@ -506,6 +517,7 @@ impl App {
             View::Speed => self.speed.draw(frame, body, jobs),
             View::Windows => self.lighten.draw(frame, body, jobs),
             View::Vdisks => self.vdisks.draw(frame, body, jobs),
+            View::Games => self.games.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -537,6 +549,7 @@ impl App {
                     View::Speed => self.speed.hints(),
                     View::Windows => self.lighten.hints(),
                     View::Vdisks => self.vdisks.hints(),
+                    View::Games => self.games.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

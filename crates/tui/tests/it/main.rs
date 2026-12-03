@@ -914,3 +914,43 @@ fn uninstalling_a_game_asks_first_and_names_the_one_under_the_cursor() {
         Some(Request::GameUninstall { app_id: 2 })
     ));
 }
+
+#[test]
+fn removing_a_model_asks_first_and_names_the_one_under_the_cursor() {
+    use rewind_os_engine::models::{Model, Report, Source};
+    let model = |name: &str, bytes: u64| Model {
+        id: format!("ollama:{name}"),
+        name: name.to_owned(),
+        source: Source::Ollama,
+        bytes,
+        frees: bytes,
+        downloaded: None,
+    };
+    let mut app = App::new(PathBuf::from("."));
+    let mut keys = vec![KeyCode::Char(':')];
+    keys.extend("models".chars().map(KeyCode::Char));
+    keys.push(KeyCode::Enter);
+    assert!(runs(&press(&mut app, &keys), Purpose::Models).is_some());
+    app.finished(
+        Purpose::Models,
+        Ok(Response::Models(Report {
+            models: vec![
+                model("llama3.1:8b", 9_000),
+                model("qwen2.5-coder:7b", 4_000),
+            ],
+            bytes: 13_000,
+        })),
+    );
+    assert!(
+        press(
+            &mut app,
+            &[KeyCode::Down, KeyCode::Char('d'), KeyCode::Char('n')]
+        )
+        .is_empty()
+    );
+    let effects = press(&mut app, &[KeyCode::Char('d'), KeyCode::Char('y')]);
+    assert!(matches!(
+        runs(&effects, Purpose::ModelRemove),
+        Some(Request::ModelRemove { id }) if id == "ollama:qwen2.5-coder:7b"
+    ));
+}

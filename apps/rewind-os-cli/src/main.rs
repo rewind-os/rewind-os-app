@@ -99,6 +99,14 @@ enum Command {
         #[arg(long)]
         measure: bool,
     },
+    /// AI models downloaded with Ollama or into Hugging Face's cache.
+    Models {
+        /// Remove the model with this id (from `models --json`).
+        #[arg(long, value_name = "ID")]
+        remove: Option<String>,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Games installed with Steam: what each takes and when it was last played.
     Games {
         /// Least recently played first, instead of largest first.
@@ -955,6 +963,14 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         }
         Command::Programs { measure: true } => Request::ProgramsMeasure,
         Command::Programs { measure: false } => Request::ProgramsList,
+        Command::Models {
+            remove: Some(id),
+            yes,
+        } => {
+            confirm(yes)?;
+            Request::ModelRemove { id }
+        }
+        Command::Models { remove: None, .. } => Request::ModelsList,
         Command::Games {
             uninstall: Some(app_id),
             yes,
@@ -1434,6 +1450,38 @@ fn print_human(response: &Response, top: usize) {
                 paint::heading(tr("Freed")),
                 paint::size(bytes(freed))
             );
+        }
+        Response::Models(report) => {
+            if report.models.is_empty() {
+                println!("{}", tr("No models of Ollama or Hugging Face were found."));
+                return;
+            }
+            for m in &report.models {
+                println!(
+                    "{}  {:<13} {}  ({})",
+                    paint::size(format!("{:>10}", bytes(m.bytes))),
+                    m.source.label(),
+                    m.name,
+                    m.id
+                );
+            }
+            println!(
+                "\n{}: {}",
+                paint::heading(tr("Space they take")),
+                paint::size(bytes(report.bytes))
+            );
+        }
+        Response::ModelRemoved(done) => {
+            println!(
+                "{}",
+                trf(
+                    "{name} was removed: {size} freed",
+                    &[("name", &done.name), ("size", &bytes(done.bytes))]
+                )
+            );
+            for (path, why) in &done.failed {
+                println!("{}", paint::warn(format!("{}: {why}", path.display())));
+            }
         }
         Response::Games(games) => {
             if games.is_empty() {

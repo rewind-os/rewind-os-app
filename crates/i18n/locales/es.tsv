@@ -1282,3 +1282,20 @@ Chrome keeps an AI model of {size} on this computer	Chrome guarda en este equipo
 It downloads it by itself. Turning off "Chrome's on-device AI model" makes Chrome remove it and not download it again; it can be turned back on.	Lo descarga por su cuenta. Desactivar "Modelo de IA local de Chrome" hace que Chrome lo borre y no lo vuelva a descargar; se puede volver a activar.
 Older versions of editor extensions	Versiones antiguas de extensiones del editor
 VS Code and the editors built on it (Cursor, VSCodium, Windsurf…) keep the folder of an extension's older version after updating it. Only versions the editor no longer lists as installed go, when a newer one is installed; your extensions and their settings stay.	VS Code y los editores basados en él (Cursor, VSCodium, Windsurf…) guardan la carpeta de la versión antigua de una extensión al actualizarla. Solo se borran las versiones que el editor ya no lista como instaladas, cuando hay una más nueva instalada; tus extensiones y sus ajustes se quedan.
+List the Flatpak runtimes no installed app uses, with what each takes	Lista los runtimes de Flatpak que ninguna app instalada usa, con lo que ocupa cada uno
+Remove Flatpak runtimes no installed app uses (Flatpak refuses one an app needs)	Quita los runtimes de Flatpak que ninguna app instalada usa (Flatpak se niega a quitar uno que una app necesita)
+Removed unused Flatpak runtimes	Se quitaron runtimes de Flatpak sin usar
+Flatpak is not installed on this system.	Flatpak no está instalado en este sistema.
+This runtime is in use now, pinned, or gone.	Este runtime está en uso, fijado o ya no está.
+Reading the installed Flatpak runtimes	Leyendo los runtimes de Flatpak instalados
+Removing unused Flatpak runtimes	Quitando runtimes de Flatpak sin usar
+{n} Flatpak runtimes no app uses take {size}	{n} runtimes de Flatpak que ninguna app usa ocupan {size}
+Removed {n} unused runtimes, {size}.	Se quitaron {n} runtimes sin usar, {size}.
+Remove the Flatpak runtimes no app uses?	¿Quitar los runtimes de Flatpak que ninguna app usa?
+Each runtime is removed with flatpak, which refuses one an app still needs and asks for your password for those installed for everyone. An app that needs one later installs it again.	Cada runtime se quita con flatpak, que se niega a quitar uno que una app aún necesita y pide tu contraseña para los instalados para todos. Si una app lo necesita más adelante, lo vuelve a instalar.
+When Flatpak apps move to a newer runtime or are uninstalled, the old runtime stays. Only base runtimes no installed app uses and nothing pins are offered; graphics drivers, codecs and themes never are.	Cuando las apps de Flatpak pasan a un runtime más nuevo o se desinstalan, el runtime antiguo se queda. Solo se ofrecen runtimes base que ninguna app instalada usa y que nada fija; los drivers gráficos, códecs y temas nunca.
+Unused Flatpak runtimes	Runtimes de Flatpak sin usar
+Every runtime installed is used by an app.	Todos los runtimes instalados los usa alguna app.
+{n} runtimes no app uses take {size}.	{n} runtimes que ninguna app usa ocupan {size}.
+Remove {count} runtimes	Quitar {count} runtimes
+Remove unused runtimes	Quitar runtimes sin usar

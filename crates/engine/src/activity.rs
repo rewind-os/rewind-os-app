@@ -76,6 +76,7 @@ pub fn label(tool: &str) -> &'static str {
         "drivers.clean" => "Removed old driver packages",
         "kernels.clean" => "Removed old kernels",
         "snaps.clean" => "Removed old Snap revisions",
+        "flatpak.clean" => "Removed unused Flatpak runtimes",
         "docker.clean" => "Removed Docker's build cache",
         "restore.clean" => "Deleted old restore points",
         "maintenance.component_cleanup" => "Cleaned the component store",
@@ -110,7 +111,7 @@ pub fn freed(answer: &Value) -> Option<u64> {
         "cleanup_done" | "build_folders_cleaned" => sum(data, false),
         "trashed" => sum(data, true),
         "scheduled_run" | "drivers_removed" | "kernels_removed" | "snaps_removed"
-        | "docker_cleaned" => field(data, "bytes"),
+        | "docker_cleaned" | "flatpak_removed" => field(data, "bytes"),
         "compacted" | "restore_cleaned" => {
             Some(field(data, "before")?.saturating_sub(field(data, "after")?))
         }

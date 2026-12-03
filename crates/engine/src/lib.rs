@@ -13,6 +13,7 @@ pub mod drivers;
 pub mod duplicates;
 pub mod elevated;
 pub mod empty;
+pub mod flatpak;
 pub mod format;
 pub mod games;
 pub mod history;
@@ -470,6 +471,17 @@ pub const TOOLS: &[ToolSpec] = &[
     )
     .changes(),
     ToolSpec::new(
+        "flatpak.list",
+        "List the Flatpak runtimes no installed app uses, with what each takes",
+    )
+    .only(LINUX),
+    ToolSpec::new(
+        "flatpak.clean",
+        "Remove Flatpak runtimes no installed app uses (Flatpak refuses one an app needs)",
+    )
+    .changes()
+    .only(LINUX),
+    ToolSpec::new(
         "snaps.list",
         "List the old revisions Snap keeps of each snap, and the space they take",
     )
@@ -717,6 +729,14 @@ pub enum Request {
     DockerReport,
     #[serde(rename = "docker.clean")]
     DockerClean,
+    #[serde(rename = "flatpak.list")]
+    FlatpakList,
+    /// References as `flatpak.list` gave them; empty means every unused one.
+    #[serde(rename = "flatpak.clean")]
+    FlatpakClean {
+        #[serde(default)]
+        runtimes: Vec<String>,
+    },
     #[serde(rename = "snaps.list")]
     SnapsList,
     /// Revisions (`firefox@4090`) as `snaps.list` gave them; empty means every old one.
@@ -772,6 +792,8 @@ pub enum Response {
     Docker(docker::Report),
     DockerCleaned(docker::Cleaned),
     Snaps(snaps::Report),
+    FlatpakRuntimes(flatpak::Report),
+    FlatpakRemoved(flatpak::Removed),
     SnapsRemoved(snaps::Removed),
     RestorePoints(restore::Report),
     RestoreCleaned(restore::Cleaned),
@@ -1003,6 +1025,10 @@ impl Engine {
             }
             Request::DockerReport => docker::report(task).map(Response::Docker),
             Request::DockerClean => docker::clean(task).map(Response::DockerCleaned),
+            Request::FlatpakList => flatpak::list(task).map(Response::FlatpakRuntimes),
+            Request::FlatpakClean { runtimes } => {
+                flatpak::remove(&runtimes, task).map(Response::FlatpakRemoved)
+            }
             Request::SnapsList => snaps::list(task).map(Response::Snaps),
             Request::SnapsClean { revisions } => {
                 snaps::remove(&revisions, task).map(Response::SnapsRemoved)
@@ -1095,6 +1121,8 @@ impl Request {
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",
             Request::DockerClean => "docker.clean",
+            Request::FlatpakList => "flatpak.list",
+            Request::FlatpakClean { .. } => "flatpak.clean",
             Request::SnapsList => "snaps.list",
             Request::SnapsClean { .. } => "snaps.clean",
             Request::RestoreList => "restore.list",

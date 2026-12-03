@@ -20,6 +20,7 @@ enum Action {
     DriversClean,
     KernelsClean,
     SnapsClean,
+    FlatpakClean,
     DockerClean,
     SnapshotsClean,
 }
@@ -41,6 +42,8 @@ pub struct State {
     kernels: Option<rewind_os_engine::kernels::Report>,
     /// The old Snap revisions, once checked.
     snaps: Option<rewind_os_engine::snaps::Report>,
+    /// The Flatpak runtimes no app uses, once checked.
+    flatpak: Option<rewind_os_engine::flatpak::Report>,
     /// What Docker keeps, once checked.
     docker: Option<rewind_os_engine::docker::Report>,
     /// What the last Windows update left, once checked.
@@ -131,6 +134,24 @@ impl State {
             }
             Some(Ok(Response::Kernels(report))) => self.kernels = Some(report),
             Some(Ok(Response::Snaps(report))) => self.snaps = Some(report),
+            Some(Ok(Response::FlatpakRuntimes(report))) => self.flatpak = Some(report),
+            Some(Ok(Response::FlatpakRemoved(done))) => {
+                shared.info(trf(
+                    "Removed {n} unused runtimes, {size}.",
+                    &[
+                        ("n", &count(done.removed.len() as u64)),
+                        ("size", &bytes(done.bytes)),
+                    ],
+                ));
+                self.output = (!done.failed.is_empty()).then(|| {
+                    done.failed
+                        .iter()
+                        .map(|(id, why)| format!("{id}: {}", rewind_os_i18n::tr_text(why)))
+                        .collect::<Vec<_>>()
+                        .join("\n")
+                });
+                self.job = Some(Job::start(&ctx, &shared.engine, Request::FlatpakList));
+            }
             Some(Ok(Response::Docker(report))) => self.docker = Some(report),
             Some(Ok(Response::Upgrade(report))) => self.upgrade = Some(report),
             Some(Ok(Response::Snapshots(list))) => self.snapshots = Some(list),
@@ -292,6 +313,13 @@ impl State {
                 });
                 ui.add_space(t.gap);
             }
+            if available("flatpak.list") {
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.flatpak_card(ui, &ctx, shared);
+                });
+                ui.add_space(t.gap);
+            }
             if windows {
             card(ui, |ui| {
                 ui.set_width(ui.available_width());
@@ -421,6 +449,14 @@ impl State {
                     tr("Remove"),
                     Request::SnapsClean {
                         revisions: Vec::new(),
+                    },
+                ),
+                Action::FlatpakClean => (
+                    tr("Remove the Flatpak runtimes no app uses?"),
+                    tr(FLATPAK_QUESTION),
+                    tr("Remove"),
+                    Request::FlatpakClean {
+                        runtimes: Vec::new(),
                     },
                 ),
                 Action::HibernationOn => (
@@ -746,6 +782,66 @@ impl State {
 }
 
 impl State {
+    /// Flatpak runtimes no installed app uses: what they take, and removing them.
+    fn flatpak_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared) {
+        let t = theme::current(ctx);
+        ui.label(
+            RichText::new(tr("Unused Flatpak runtimes"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(FLATPAK_ABOUT)).color(t.text_muted));
+        let unused = self.flatpak.as_ref().map_or(0, |r| r.unused.len());
+        if let Some(report) = &self.flatpak {
+            ui.add_space(4.0);
+            if unused == 0 {
+                ui.label(tr("Every runtime installed is used by an app."));
+            } else {
+                ui.label(
+                    RichText::new(trf(
+                        "{n} runtimes no app uses take {size}.",
+                        &[
+                            ("n", &count(unused as u64)),
+                            ("size", &bytes(report.reclaimable())),
+                        ],
+                    ))
+                    .family(crate::theme::bold()),
+                );
+            }
+            for r in &report.unused {
+                ui.label(
+                    RichText::new(format!("{}  ·  {}", bytes(r.bytes), r.reference))
+                        .small()
+                        .color(t.text_muted),
+                );
+            }
+        }
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(self.job.is_none(), egui::Button::new(tr("Check")))
+                .clicked()
+            {
+                self.job = Some(Job::start(ctx, &shared.engine, Request::FlatpakList));
+            }
+            let label = if unused > 0 {
+                trf(
+                    "Remove {count} runtimes",
+                    &[("count", &count(unused as u64))],
+                )
+            } else {
+                tr("Remove unused runtimes").to_owned()
+            };
+            let button = widgets::primary_button(ui, &label, self.job.is_none() && unused > 0);
+            if self.flatpak.is_none() {
+                button.on_disabled_hover_text(tr("Check first how many there are."));
+            } else if button.clicked() {
+                self.confirm = Some(Action::FlatpakClean);
+            }
+        });
+    }
+}
+
+impl State {
     /// Docker: what it keeps, what can be made again, and removing that.
     fn docker_card(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, shared: &mut Shared) {
         let t = theme::current(ctx);
@@ -908,6 +1004,8 @@ const SNAPSHOTS_QUESTION: &str = "Every local snapshot of the startup disk is de
 const UPGRADE_ABOUT: &str = "A Windows feature update keeps the previous installation (Windows.old) for ten days, to go back, and leaves its working folders. Windows removes them in Settings → System → Storage → Temporary files → Previous Windows installation(s); after that, going back is no longer possible.";
 const DOCKER_ABOUT: &str = "Builds leave a cache of every step, and each rebuild leaves the previous image without a name. Docker makes both again when needed. Containers, volumes and tagged images are never removed.";
 const DOCKER_QUESTION: &str = "Docker removes its build cache and the images without a name. The next build runs its steps again. Containers, volumes and tagged images stay.";
+const FLATPAK_ABOUT: &str = "When Flatpak apps move to a newer runtime or are uninstalled, the old runtime stays. Only base runtimes no installed app uses and nothing pins are offered; graphics drivers, codecs and themes never are.";
+const FLATPAK_QUESTION: &str = "Each runtime is removed with flatpak, which refuses one an app still needs and asks for your password for those installed for everyone. An app that needs one later installs it again.";
 const SNAPS_ABOUT: &str = "After each update Snap keeps the previous revisions of every snap, to go back to them. The revision each snap uses always stays.";
 const SNAPS_QUESTION: &str = "The old revisions are removed with snap, which asks for your password once. The revision each snap uses stays; going back to an old one will no longer be possible.";
 const KERNELS_ABOUT: &str = "Each kernel update installs the new kernel next to the old ones, in /boot and /lib/modules. The kernel running now and the newest always stay.";

@@ -157,6 +157,17 @@ fn a_program_name_with_its_version_still_owns_its_folders() {
 }
 
 #[test]
+fn an_updater_s_folder_belongs_to_its_app_when_the_app_s_name_is_longer() {
+    let mut s = Signals::default();
+    s.add_name("Antigravity IDE (User)");
+    assert!(s.accounts_for("antigravity-updater"));
+    // The updater of a program no longer installed is still a leftover.
+    assert!(!s.accounts_for("projectascension-updater"));
+    // A short name is never taken for every app that starts with it.
+    assert!(!s.accounts_for("ide-updater"));
+}
+
+#[test]
 fn game_folders_battle_net_records_are_found_in_its_binary_record() {
     use rewind_os_engine::leftovers::paths_in;
     let mut db = vec![0x0a, 0x12, b'w', b'o', b'w', 0x1a, 0x28];

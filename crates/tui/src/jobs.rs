@@ -26,6 +26,8 @@ pub enum Purpose {
     Uninstall,
     Games,
     GameUninstall,
+    Models,
+    ModelRemove,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

@@ -751,3 +751,28 @@ pub fn holds_a_virtual_disk(data: &Path) -> bool {
     }
     look(data, 3)
 }
+
+/// English reason; translate with `rewind_os_i18n::tr`.
+pub const OUTSIDE_MODELS: &str = "Not a file of Ollama's models folder.";
+
+/// A layer digest as Ollama names it: `sha256:` and 64 hexadecimal digits.
+pub fn is_ollama_digest(digest: &str) -> bool {
+    digest
+        .strip_prefix("sha256:")
+        .is_some_and(|hex| hex.len() == 64 && hex.chars().all(|c| c.is_ascii_hexdigit()))
+}
+
+/// Whether `path` is a file Ollama keeps for a model under `root`: a manifest under
+/// `manifests`, or a layer in `blobs` named after its digest. Nothing else in or outside the
+/// folder ever is.
+pub fn is_ollama_part(root: &Path, path: &Path) -> bool {
+    if path.components().any(|c| matches!(c, Component::ParentDir)) {
+        return false;
+    }
+    if let Ok(rest) = path.strip_prefix(root.join("blobs")) {
+        let name = rest.to_string_lossy();
+        return rest.components().count() == 1 && is_ollama_digest(&name.replacen('-', ":", 1));
+    }
+    path.strip_prefix(root.join("manifests"))
+        .is_ok_and(|rest| rest.components().count() == 4)
+}

@@ -5,7 +5,7 @@
 use crate::jobs::{Jobs, Purpose};
 use crate::{
     build_folders, cleanup, duplicates, games, health, home, leftovers, lighten, maintenance,
-    processes, programs, scan, speed, startup, style, vdisks,
+    models, processes, programs, scan, speed, startup, style, vdisks,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -33,6 +33,7 @@ pub enum View {
     Startup,
     Programs,
     Games,
+    Models,
     Duplicates,
     Leftovers,
     BuildFolders,
@@ -45,7 +46,7 @@ pub enum View {
 }
 
 impl View {
-    pub const ALL: [View; 15] = [
+    pub const ALL: [View; 16] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -62,6 +63,7 @@ impl View {
         View::Vdisks,
         // Last, so the keys of the views before stay as they were.
         View::Games,
+        View::Models,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -89,6 +91,7 @@ impl View {
             View::Startup => tr("Startup"),
             View::Programs => tr("Programs"),
             View::Games => tr("Games"),
+            View::Models => tr("AI models"),
             View::Duplicates => tr("Duplicates"),
             View::Leftovers => tr("Leftovers"),
             View::BuildFolders => tr("Builds"),
@@ -114,6 +117,7 @@ impl View {
             View::Startup => &["startup"],
             View::Programs => &["programs", "apps", "uninstall"],
             View::Games => &["games", "steam"],
+            View::Models => &["models", "ai", "ollama", "llm"],
             View::Duplicates => &["duplicates", "dupes"],
             View::Leftovers => &["leftovers"],
             View::BuildFolders => &["builds", "dev", "projects"],
@@ -154,6 +158,7 @@ pub struct App {
     pub lighten: lighten::State,
     pub vdisks: vdisks::State,
     pub games: games::State,
+    pub models: models::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -180,6 +185,7 @@ impl App {
             lighten: lighten::State::default(),
             vdisks: vdisks::State::default(),
             games: games::State::default(),
+            models: models::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -210,6 +216,7 @@ impl App {
             View::Windows => self.lighten.open(),
             View::Vdisks => self.vdisks.open(),
             View::Games => self.games.open(),
+            View::Models => self.models.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -230,6 +237,7 @@ impl App {
             View::Windows => self.lighten.captures_keys(),
             View::Vdisks => self.vdisks.captures_keys(),
             View::Games => self.games.captures_keys(),
+            View::Models => self.models.captures_keys(),
             View::Home => self.home.captures_keys(),
         }
     }
@@ -318,6 +326,7 @@ impl App {
             View::Windows => self.lighten.key(key, jobs),
             View::Vdisks => self.vdisks.key(key, jobs),
             View::Games => self.games.key(key, jobs),
+            View::Models => self.models.key(key, jobs),
         }
     }
 
@@ -444,6 +453,7 @@ impl App {
             }
             Purpose::Vdisks | Purpose::Compact => self.vdisks.finished(purpose, outcome),
             Purpose::Games | Purpose::GameUninstall => self.games.finished(purpose, outcome),
+            Purpose::Models | Purpose::ModelRemove => self.models.finished(purpose, outcome),
         }
     }
 
@@ -518,6 +528,7 @@ impl App {
             View::Windows => self.lighten.draw(frame, body, jobs),
             View::Vdisks => self.vdisks.draw(frame, body, jobs),
             View::Games => self.games.draw(frame, body, jobs),
+            View::Models => self.models.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -550,6 +561,7 @@ impl App {
                     View::Windows => self.lighten.hints(),
                     View::Vdisks => self.vdisks.hints(),
                     View::Games => self.games.hints(),
+                    View::Models => self.models.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

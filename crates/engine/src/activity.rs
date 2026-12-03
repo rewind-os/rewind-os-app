@@ -66,6 +66,7 @@ pub fn label(tool: &str) -> &'static str {
         "dev.clean" => "Removed build folders",
         "programs.uninstall" => "Uninstalled a program",
         "games.uninstall" => "Asked Steam to uninstall a game",
+        "models.remove" => "Removed an AI model",
         "apps.remove" => "Removed preinstalled apps",
         "startup.set" => "Changed a startup program",
         "tweaks.set" => "Changed a Windows setting",
@@ -110,7 +111,7 @@ pub fn freed(answer: &Value) -> Option<u64> {
         "cleanup_done" | "build_folders_cleaned" => sum(data, false),
         "trashed" => sum(data, true),
         "scheduled_run" | "drivers_removed" | "kernels_removed" | "snaps_removed"
-        | "docker_cleaned" => field(data, "bytes"),
+        | "docker_cleaned" | "model_removed" => field(data, "bytes"),
         "compacted" | "restore_cleaned" => {
             Some(field(data, "before")?.saturating_sub(field(data, "after")?))
         }

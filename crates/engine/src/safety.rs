@@ -775,6 +775,8 @@ pub fn is_ollama_part(root: &Path, path: &Path) -> bool {
     }
     path.strip_prefix(root.join("manifests"))
         .is_ok_and(|rest| rest.components().count() == 4)
+}
+
 /// Whether a Flatpak runtime reference (`org.gnome.Platform/x86_64/46`) may be offered for
 /// removal: a base runtime (`*.Platform` or `*.Sdk`, never an extension such as
 /// `org.freedesktop.Platform.GL.default`), with three parts of plain characters.

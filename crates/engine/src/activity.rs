@@ -112,8 +112,7 @@ pub fn freed(answer: &Value) -> Option<u64> {
         "cleanup_done" | "build_folders_cleaned" => sum(data, false),
         "trashed" => sum(data, true),
         "scheduled_run" | "drivers_removed" | "kernels_removed" | "snaps_removed"
-        | "docker_cleaned" | "model_removed" => field(data, "bytes"),
-        | "docker_cleaned" | "flatpak_removed" => field(data, "bytes"),
+        | "docker_cleaned" | "model_removed" | "flatpak_removed" => field(data, "bytes"),
         "compacted" | "restore_cleaned" => {
             Some(field(data, "before")?.saturating_sub(field(data, "after")?))
         }

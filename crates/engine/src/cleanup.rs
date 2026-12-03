@@ -200,6 +200,7 @@ const BROWSER_NOTE: &str =
     "Downloaded copies of web pages and images. Close the browser first; files in use are skipped.";
 const OLD_IDES_NOTE: &str = "JetBrains IDEs (IntelliJ IDEA, PyCharm, Rider…) and Android Studio keep caches, indexes and logs for each version. Those of versions you updated from are no longer used; the newest of each stays, and settings and plugins are elsewhere.";
 const PACKAGES_NOTE: &str = "Downloaded packages kept by package managers such as npm, pip, Cargo and Gradle. They are downloaded again when a project needs them.";
+const STREAMING_NOTE: &str = "What Stremio keeps of the videos it played, to play them again without downloading. It is downloaded again when needed. Close Stremio first; files in use are skipped.";
 const ELECTRON_NOTE: &str =
     "Web caches of apps such as Discord, Slack, Teams and Spotify. Close them first.";
 
@@ -423,6 +424,13 @@ pub const WINDOWS: &[Category] = &[
         &["{downloads}/*"],
     )
     .installers(&["exe", "msi", "msix", "msixbundle", "appx"]),
+    Category::new(
+        "apps.streaming_cache",
+        "Video streaming cache",
+        STREAMING_NOTE,
+        &["{roaming_app_data}/stremio/stremio-server/stremio-cache/*"],
+    )
+    .group(Group::Apps),
     RECYCLE_BIN,
 ];
 
@@ -566,6 +574,13 @@ pub const LINUX: &[Category] = &[
         &["{downloads}/*"],
     )
     .installers(&["deb", "rpm", "appimage", "run", "flatpakref"]),
+    Category::new(
+        "apps.streaming_cache",
+        "Video streaming cache",
+        STREAMING_NOTE,
+        &["{home}/.stremio-server/stremio-cache/*"],
+    )
+    .group(Group::Apps),
     RECYCLE_BIN,
 ];
 
@@ -618,6 +633,13 @@ pub const MACOS: &[Category] = &[
         &["{downloads}/*"],
     )
     .installers(&["dmg", "pkg", "mpkg"]),
+    Category::new(
+        "apps.streaming_cache",
+        "Video streaming cache",
+        STREAMING_NOTE,
+        &["{home}/Library/Application Support/stremio-server/stremio-cache/*"],
+    )
+    .group(Group::Apps),
     RECYCLE_BIN,
 ];
 

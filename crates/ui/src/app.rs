@@ -21,6 +21,7 @@ pub enum Page {
     Leftovers,
     BuildFolders,
     VirtualDisks,
+    Models,
     Programs,
     Games,
     Startup,
@@ -52,6 +53,7 @@ impl Group {
                 Page::Leftovers,
                 Page::BuildFolders,
                 Page::VirtualDisks,
+                Page::Models,
             ],
             Group::Programs => &[Page::Programs, Page::Games, Page::Startup, Page::Processes],
             Group::System => &[Page::Lighten, Page::Maintenance, Page::Disks],
@@ -112,7 +114,7 @@ impl Group {
 }
 
 impl Page {
-    const ALL: [Page; 14] = [
+    const ALL: [Page; 15] = [
         Page::Overview,
         Page::Analyzer,
         Page::Duplicates,
@@ -120,6 +122,7 @@ impl Page {
         Page::Leftovers,
         Page::BuildFolders,
         Page::VirtualDisks,
+        Page::Models,
         Page::Programs,
         Page::Games,
         Page::Startup,
@@ -139,6 +142,7 @@ impl Page {
             Page::Leftovers => &["leftovers.find"],
             Page::BuildFolders => &["dev.find"],
             Page::VirtualDisks => &["vdisk.list"],
+            Page::Models => &["models.list"],
             Page::Programs => &["programs.list"],
             Page::Games => &["games.list"],
             Page::Startup => &["startup.list"],
@@ -177,6 +181,7 @@ impl Page {
             Page::Leftovers => "Program leftovers",
             Page::BuildFolders => "Build folders",
             Page::VirtualDisks => "Virtual disks",
+            Page::Models => "AI models",
             Page::Programs => "Installed programs",
             Page::Games => "Games",
             Page::Startup => "Startup programs",
@@ -198,6 +203,7 @@ impl Page {
             Page::Leftovers => Glyph::Leftovers,
             Page::BuildFolders => Glyph::BuildFolders,
             Page::VirtualDisks => Glyph::Stack,
+            Page::Models => Glyph::Download,
             Page::Programs => Glyph::Programs,
             Page::Games => Glyph::Games,
             Page::Startup => Glyph::Startup,
@@ -219,6 +225,7 @@ impl Page {
                 "node_modules, target and other folders your projects can rebuild"
             }
             Page::VirtualDisks => "WSL and Docker disks that kept space Windows can have back",
+            Page::Models => "Models of Ollama and Hugging Face, and what each takes",
             Page::Programs => "Uninstall what you no longer use",
             Page::Games => "What each game takes and when you last played it",
             Page::Startup => "Choose what starts with the system",
@@ -400,6 +407,7 @@ pub struct App {
     build_folders: pages::build_folders::State,
     vdisks: pages::vdisks::State,
     games: pages::games::State,
+    models: pages::models::State,
     programs: pages::programs::State,
     startup: pages::startup::State,
     lighten: pages::lighten::State,
@@ -449,6 +457,7 @@ impl App {
             build_folders: Default::default(),
             vdisks: Default::default(),
             games: Default::default(),
+            models: Default::default(),
             programs: Default::default(),
             startup: Default::default(),
             lighten: Default::default(),
@@ -470,6 +479,7 @@ impl App {
             || self.build_folders.busy()
             || self.vdisks.busy()
             || self.games.busy()
+            || self.models.busy()
             || self.programs.busy()
             || self.startup.busy()
             || self.lighten.busy()
@@ -723,6 +733,7 @@ impl eframe::App for App {
                     Page::Leftovers => self.leftovers.ui(ui, shared),
                     Page::BuildFolders => self.build_folders.ui(ui, shared),
                     Page::VirtualDisks => self.vdisks.ui(ui, shared),
+                    Page::Models => self.models.ui(ui, shared),
                     Page::Programs => self.programs.ui(ui, shared),
                     Page::Games => self.games.ui(ui, shared),
                     Page::Startup => self.startup.ui(ui, shared),

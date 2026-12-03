@@ -23,6 +23,7 @@ pub mod leftovers;
 pub mod macapps;
 pub mod maintenance;
 pub mod mft;
+pub mod models;
 pub mod packages;
 pub mod power;
 pub mod processes;
@@ -268,6 +269,15 @@ pub const TOOLS: &[ToolSpec] = &[
         .admin(AdminNeed::Partly)
         .changes(),
     ToolSpec::new("programs.list", "List installed programs"),
+    ToolSpec::new(
+        "models.list",
+        "List the AI models downloaded with Ollama or into Hugging Face's cache, with what each takes",
+    ),
+    ToolSpec::new(
+        "models.remove",
+        "Remove a downloaded AI model (it is downloaded again when wanted)",
+    )
+    .changes(),
     ToolSpec::new(
         "games.list",
         "List the games installed with Steam: what each takes and when it was last played",
@@ -614,6 +624,11 @@ pub enum Request {
     ProgramsList,
     #[serde(rename = "programs.measure")]
     ProgramsMeasure,
+    #[serde(rename = "models.list")]
+    ModelsList,
+    /// `id` as `models.list` gives it.
+    #[serde(rename = "models.remove")]
+    ModelRemove { id: String },
     #[serde(rename = "games.list")]
     GamesList,
     /// `app_id` as `games.list` gives it.
@@ -782,6 +797,8 @@ pub enum Response {
     CleanupPreview(cleanup::Preview),
     Programs(Vec<programs::InstalledProgram>),
     Games(Vec<games::Game>),
+    Models(models::Report),
+    ModelRemoved(models::Removed),
     Leftovers(Vec<leftovers::Leftover>),
     RegistryLeftovers(Vec<leftovers::RegistryLeftover>),
     Trashed(Vec<TrashResult>),
@@ -883,6 +900,8 @@ impl Engine {
             }
             Request::ProgramsList => Ok(Response::Programs(programs::installed())),
             Request::ProgramsMeasure => programs::measure(task).map(Response::Programs),
+            Request::ModelsList => Ok(Response::Models(models::list())),
+            Request::ModelRemove { id } => models::remove(&id).map(Response::ModelRemoved),
             Request::GamesList => Ok(Response::Games(games::list())),
             Request::GameUninstall { app_id } => games::uninstall(app_id).map(Response::Done),
             Request::ProgramUninstall { key } => {
@@ -1046,6 +1065,8 @@ impl Request {
             Request::CleanupRun { .. } => "cleanup.run",
             Request::ProgramsList => "programs.list",
             Request::ProgramsMeasure => "programs.measure",
+            Request::ModelsList => "models.list",
+            Request::ModelRemove { .. } => "models.remove",
             Request::GamesList => "games.list",
             Request::GameUninstall { .. } => "games.uninstall",
             Request::ProgramUninstall { .. } => "programs.uninstall",

@@ -1280,3 +1280,22 @@ Edge's on-device AI model	Modelo de IA local de Edge
 Microsoft Edge stops downloading its AI model and removes the one it has. The Edge features that run AI on this computer stop working; those online stay.	Microsoft Edge deja de descargar su modelo de IA y borra el que tiene. Las funciones de Edge que ejecutan IA en este equipo dejan de funcionar; las que van por internet siguen.
 Chrome keeps an AI model of {size} on this computer	Chrome guarda en este equipo un modelo de IA de {size}
 It downloads it by itself. Turning off "Chrome's on-device AI model" makes Chrome remove it and not download it again; it can be turned back on.	Lo descarga por su cuenta. Desactivar "Modelo de IA local de Chrome" hace que Chrome lo borre y no lo vuelva a descargar; se puede volver a activar.
+List the AI models downloaded with Ollama or into Hugging Face's cache, with what each takes	Lista los modelos de IA descargados con Ollama o en la caché de Hugging Face, con lo que ocupa cada uno
+Remove a downloaded AI model (it is downloaded again when wanted)	Quita un modelo de IA descargado (se vuelve a descargar cuando se quiera)
+Removed an AI model	Se quitó un modelo de IA
+Not a file of Ollama's models folder.	No es un archivo de la carpeta de modelos de Ollama.
+{name} was removed: {size} freed	Se quitó {name}: {size} liberados
+{name}: {n} files could not be removed. Close the programs using the model and try again.	{name}: no se pudieron quitar {n} archivos. Cierra los programas que usan el modelo y vuelve a intentarlo.
+AI models	Modelos de IA
+Models downloaded with Ollama or by programs that use Hugging Face. Each one is downloaded again when you want it.	Modelos descargados con Ollama o por programas que usan Hugging Face. Cada uno se vuelve a descargar cuando lo quieras.
+No models of Ollama or Hugging Face were found.	No se encontraron modelos de Ollama ni de Hugging Face.
+Remove…	Quitar…
+{size} shared with other models	{size} compartidos con otros modelos
+Downloaded {date}	Descargado el {date}
+Its files go, except those another model uses: {size} freed. It is downloaded again with ollama pull. If Ollama is using it now, close it first.	Se borran sus archivos, salvo los que usa otro modelo: se liberan {size}. Se vuelve a descargar con ollama pull. Si Ollama lo está usando ahora, ciérralo antes.
+Its folder in Hugging Face's download cache goes: {size} freed. A program that uses it downloads it again.	Se borra su carpeta en la caché de descargas de Hugging Face: se liberan {size}. El programa que lo usa lo vuelve a descargar.
+Remove {name}?	¿Quitar {name}?
+Files shared between models counted once	Los archivos compartidos entre modelos cuentan una vez
+Largest	El más grande
+Models of Ollama and Hugging Face, and what each takes	Modelos de Ollama y Hugging Face, y lo que ocupa cada uno
+{n} models	{n} modelos

@@ -94,7 +94,8 @@ impl State {
                 shared.info(tr(message));
                 // Package managers and the Trash change the list at once.
                 // The list changes when a package manager removed the program.
-                if Os::current() != Os::Windows {
+                if Os::current() != Os::Windows || message == rewind_os_engine::apps::STORE_REMOVED
+                {
                     self.job = Some(Job::start(&ctx, &shared.engine, Request::ProgramsList));
                 }
             }
@@ -286,28 +287,21 @@ impl State {
         }
 
         if let Some(program) = &self.uninstall {
-            let body = if Os::current() == Os::Windows {
-                trf(
-                    "This starts the uninstaller of {name}. Follow its steps; afterwards, search for leftovers.",
-                    &[("name", &program.name)],
-                )
-            } else if Os::current() == Os::MacOs {
-                trf(
-                    "{name} will be moved to the Trash, where you can put it back. Its settings in ~/Library stay.",
-                    &[("name", &program.name)],
-                )
-            } else {
-                trf(
-                    "{name} will be removed with the package manager, which asks for your password. Its settings in your home folder stay. If removing it would take other packages along, Rewind OS stops.",
-                    &[("name", &program.name)],
-                )
-            };
+            let body = trf(
+                rewind_os_engine::programs::consequence(program),
+                &[("name", &program.name)],
+            );
+            let store = program.key.starts_with(rewind_os_engine::apps::STORE_KEY);
             match widgets::confirm(
                 &ctx,
                 "confirm_uninstall",
                 tr("Uninstall this program?"),
                 &body,
-                tr("Start uninstaller"),
+                if store {
+                    tr("Uninstall")
+                } else {
+                    tr("Start uninstaller")
+                },
             ) {
                 Choice::Open => {}
                 Choice::Cancelled => self.uninstall = None,

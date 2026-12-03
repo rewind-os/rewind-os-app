@@ -886,12 +886,7 @@ impl Engine {
             Request::GamesList => Ok(Response::Games(games::list())),
             Request::GameUninstall { app_id } => games::uninstall(app_id).map(Response::Done),
             Request::ProgramUninstall { key } => {
-                programs::start_uninstaller(&key)?;
-                Ok(Response::Done(match Os::current() {
-                    Os::Windows => "The program's uninstaller was started",
-                    Os::Linux => "The program was uninstalled",
-                    Os::MacOs => "The app was moved to the Trash",
-                }))
+                programs::start_uninstaller(&key).map(Response::Done)
             }
             Request::LeftoversFind => Ok(Response::Leftovers(leftovers::find(task))),
             Request::RegistryLeftovers => {

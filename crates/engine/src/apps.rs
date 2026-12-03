@@ -215,9 +215,187 @@ pub fn remove(ids: &[String]) -> Result<Vec<Removal>> {
         .collect())
 }
 
+/// Store apps the person installed, for the installed programs list: those in Start, from
+/// publishers other than Microsoft (whose apps belong to Windows or are in `CATALOG`), that
+/// Windows lets remove. Names are Start's, in the system's language.
+const USER_APPS_SCRIPT: &str = r#"[Console]::OutputEncoding = [Text.Encoding]::UTF8
+$start = @{}
+Get-StartApps | ForEach-Object { $f = ($_.AppID -split '!')[0]; if (-not $start.ContainsKey($f)) { $start[$f] = $_.Name } }
+ConvertTo-Json -Compress -InputObject @(Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and [string]$_.SignatureKind -eq 'Store' -and $start.ContainsKey($_.PackageFamilyName) } | ForEach-Object {
+  $maker = $null
+  try { $maker = [string](Get-AppxPackageManifest -Package $_.PackageFullName).Package.Properties.PublisherDisplayName } catch {}
+  [pscustomobject]@{ name = $_.Name; full = $_.PackageFullName; family = $_.PackageFamilyName; version = [string]$_.Version; publisher = [string]$_.Publisher; maker = $maker; title = $start[$_.PackageFamilyName]; location = [string]$_.InstallLocation }
+})"#;
+
+#[derive(Debug, Deserialize)]
+struct RawUserApp {
+    name: String,
+    full: String,
+    family: String,
+    #[serde(default)]
+    version: String,
+    #[serde(default)]
+    publisher: String,
+    #[serde(default)]
+    maker: Option<String>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    location: String,
+}
+
+/// Program keys of Store apps start with this, followed by the package full name.
+pub const STORE_KEY: &str = "store|";
+
+/// The Store apps of `USER_APPS_SCRIPT`'s output as installed programs. Microsoft's own apps
+/// are left out: Windows' parts, and the extras `apps.list` offers.
+pub fn parse_user_apps(json: &str) -> Vec<crate::programs::InstalledProgram> {
+    let raw: Vec<RawUserApp> =
+        serde_json::from_str(json.trim().trim_start_matches('\u{feff}')).unwrap_or_default();
+    let mut apps: Vec<crate::programs::InstalledProgram> = raw
+        .into_iter()
+        .filter(|a| {
+            let microsoft = a.publisher.starts_with("CN=Microsoft Corporation,")
+                || a.publisher.starts_with("CN=Microsoft Windows,")
+                || a.publisher == "CN=Microsoft Corporation"
+                || a.publisher == "CN=Microsoft Windows";
+            !microsoft && safe_full_name(&a.full) && !a.family.is_empty()
+        })
+        .map(|a| crate::programs::InstalledProgram {
+            key: format!("{STORE_KEY}{}", a.full),
+            name: a
+                .title
+                .filter(|t| !t.trim().is_empty())
+                .unwrap_or_else(|| a.name.clone()),
+            publisher: a
+                .maker
+                .filter(|m| !m.trim().is_empty() && !m.starts_with("ms-resource:")),
+            version: Some(a.version).filter(|v| !v.is_empty()),
+            install_location: Some(std::path::PathBuf::from(a.location))
+                .filter(|l| !l.as_os_str().is_empty()),
+            display_icon: None,
+            uninstall_command: None,
+            estimated_bytes: None,
+            installed_on: None,
+            scope: crate::programs::Scope::User,
+            manager: Some("Microsoft Store"),
+            last_used: None,
+            measured_bytes: None,
+        })
+        .collect();
+    apps.sort_by(|a, b| a.key.cmp(&b.key));
+    apps.dedup_by(|a, b| a.key == b.key);
+    apps
+}
+
+/// The Store apps the person installed (Windows).
+pub fn user_apps() -> Vec<crate::programs::InstalledProgram> {
+    process::run(
+        "powershell",
+        &[
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            USER_APPS_SCRIPT,
+        ],
+    )
+    .ok()
+    .filter(|d| d.success())
+    .map(|d| parse_user_apps(&d.stdout))
+    .unwrap_or_default()
+}
+
+/// The package family name in a package full name: `<name>_<version>_<arch>_<resource>_<id>`
+/// gives `<name>_<id>`.
+pub fn family_of(full: &str) -> Option<String> {
+    let parts: Vec<&str> = full.split('_').collect();
+    match parts.as_slice() {
+        [name, _version, _arch, _resource, id] if !name.is_empty() && !id.is_empty() => {
+            Some(format!("{name}_{id}"))
+        }
+        _ => None,
+    }
+}
+
+/// English reason; translate with `rewind_os_i18n::tr`.
+pub const HOLDS_A_DISK: &str = "This app keeps a virtual disk in its data (a WSL Linux distribution does), and uninstalling it would delete the disk with everything inside. Rewind OS does not uninstall it; if you want to, export what you need first and use wsl --unregister.";
+
+/// English message; translate with `rewind_os_i18n::tr`.
+pub const STORE_REMOVED: &str =
+    "The app was removed. It can be installed again from the Microsoft Store.";
+
+/// Removes the Store app with this package full name for the signed-in person, with its data
+/// on this computer. Refused when the app is not one `user_apps` lists, or when its data holds
+/// a virtual disk.
+pub fn remove_user_app(full: &str) -> Result<&'static str> {
+    if !safe_full_name(full)
+        || !user_apps()
+            .iter()
+            .any(|a| a.key == format!("{STORE_KEY}{full}"))
+    {
+        return Err(EngineError::NotFound(full.to_owned()));
+    }
+    let family = family_of(full).ok_or_else(|| EngineError::NotFound(full.to_owned()))?;
+    let data = rewind_os_platform::paths::Known::LocalAppData
+        .path()
+        .map(|l| l.join("Packages").join(&family));
+    if data
+        .as_deref()
+        .is_some_and(crate::safety::holds_a_virtual_disk)
+    {
+        return Err(EngineError::Refused(HOLDS_A_DISK));
+    }
+    let script = format!("$ErrorActionPreference = 'Stop'; Remove-AppxPackage -Package '{full}'");
+    let done = process::run(
+        "powershell",
+        &["-NoProfile", "-NonInteractive", "-Command", &script],
+    )?;
+    if done.success() {
+        Ok(STORE_REMOVED)
+    } else {
+        Err(rewind_os_platform::PlatformError::Command {
+            program: "Remove-AppxPackage".to_owned(),
+            code: done.code,
+            detail: done.stderr.lines().next().unwrap_or("").trim().to_owned(),
+        }
+        .into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn store_apps_the_person_installed_become_programs_and_microsoft_s_do_not() {
+        let json = r#"[
+          {"name":"SpotifyAB.SpotifyMusic","full":"SpotifyAB.SpotifyMusic_1.311.2657.0_x64__zpdnekdrzrea0","family":"SpotifyAB.SpotifyMusic_zpdnekdrzrea0","version":"1.311.2657.0","publisher":"CN=453637B3-4E12-4CDF-B0D3-2A3C863BF6EF","maker":"Spotify AB","title":"Spotify","location":"C:\\Program Files\\WindowsApps\\SpotifyAB.SpotifyMusic_1.311.2657.0_x64__zpdnekdrzrea0"},
+          {"name":"Microsoft.WindowsCalculator","full":"Microsoft.WindowsCalculator_11.2607.0.0_x64__8wekyb3d8bbwe","family":"Microsoft.WindowsCalculator_8wekyb3d8bbwe","publisher":"CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US","title":"Calculator"},
+          {"name":"Evil.App","full":"Evil.App_1.0'; Remove-Item C:\\ -Recurse; '_x64__abc","family":"Evil.App_abc","publisher":"CN=X","title":"Evil"}
+        ]"#;
+        let apps = parse_user_apps(json);
+        let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["Spotify"]);
+        assert!(apps.iter().all(|a| a.key.starts_with(STORE_KEY)));
+        assert_eq!(
+            family_of("SpotifyAB.SpotifyMusic_1.311.2657.0_x64__zpdnekdrzrea0").as_deref(),
+            Some("SpotifyAB.SpotifyMusic_zpdnekdrzrea0")
+        );
+        assert_eq!(family_of("not-a-full-name"), None);
+    }
+
+    #[test]
+    fn an_app_whose_data_holds_a_virtual_disk_is_never_uninstalled() {
+        let dir = tempfile::tempdir().unwrap();
+        let data = dir
+            .path()
+            .join("TheDebianProject.DebianGNULinux_76v4gfsz19hv4");
+        std::fs::create_dir_all(data.join("LocalState")).unwrap();
+        std::fs::write(data.join("LocalState").join("notes.txt"), "x").unwrap();
+        assert!(!crate::safety::holds_a_virtual_disk(&data));
+        std::fs::write(data.join("LocalState").join("ext4.vhdx"), "disk").unwrap();
+        assert!(crate::safety::holds_a_virtual_disk(&data));
+    }
 
     #[test]
     fn essentials_are_never_in_the_catalog() {

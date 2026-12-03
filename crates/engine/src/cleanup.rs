@@ -95,6 +95,10 @@ pub struct Category {
     /// version of (`PyCharm2023.1` next to `PyCharm2024.2`).
     #[serde(skip)]
     superseded_only: bool,
+    /// A file that must exist at this path, from the folder of each entry, for the entry to
+    /// count (`Update.exe` next to a Squirrel app's versions); empty for none.
+    #[serde(skip)]
+    marker: &'static str,
 }
 
 impl Category {
@@ -118,7 +122,14 @@ impl Category {
             extensions: &[],
             skip_prefixes: &[],
             superseded_only: false,
+            marker: "",
         }
+    }
+
+    /// Only entries with `marker` (a path from the entry's folder) next to them.
+    const fn marked_by(mut self, marker: &'static str) -> Self {
+        self.marker = marker;
+        self
     }
 
     /// Only the folders of older versions: see [`superseded`].
@@ -182,6 +193,7 @@ const RECYCLE_BIN: Category = Category {
     extensions: &[],
     skip_prefixes: &[],
     superseded_only: false,
+    marker: "",
 };
 
 const BROWSER_NOTE: &str =
@@ -373,6 +385,24 @@ pub const WINDOWS: &[Category] = &[
     .superseded_versions()
     .group(Group::Developer)
     .risk(Risk::Moderate),
+    Category::new(
+        "apps.old_versions",
+        "Older versions kept by self-updating apps",
+        "Apps that update themselves with Squirrel (Discord, Slack, Postman, GitHub Desktop…) keep the version they updated from next to the new one, and the full package of an update. The newest version of each app stays; the packages are downloaded again when needed.",
+        &["{local_app_data}/*/app-*"],
+    )
+    .superseded_versions()
+    .marked_by("Update.exe")
+    .group(Group::Apps)
+    .risk(Risk::Moderate),
+    Category::new(
+        "apps.update_packages",
+        "Update packages of self-updating apps",
+        "The full package Squirrel keeps after each update of an app (Discord, Slack, Postman…). It is downloaded again when an update needs it.",
+        &["{local_app_data}/*/packages/*.nupkg"],
+    )
+    .marked_by("../Update.exe")
+    .group(Group::Apps),
     Category::new(
         "personal.old_installers",
         "Old installers in Downloads",
@@ -716,6 +746,13 @@ impl Category {
                     .iter()
                     .any(|prefix| name.starts_with(prefix))
             })
+            .filter(|p| {
+                self.marker.is_empty()
+                    || p.parent().is_some_and(|folder| {
+                        std::fs::symlink_metadata(folder.join(self.marker))
+                            .is_ok_and(|m| m.is_file())
+                    })
+            })
             .collect::<Vec<_>>();
         if self.superseded_only {
             superseded(&found)
@@ -737,15 +774,17 @@ pub fn product_version(name: &str) -> Option<(&str, Vec<u64>)> {
     Some((product, numbers?))
 }
 
-/// The paths named after an older version of a product that another path has a newer version
-/// of. The newest of each product, and anything without a version, are left out.
+/// The paths named after an older version of a product that another path in the same folder
+/// has a newer version of. The newest of each product in each folder, and anything without a
+/// version, are left out: `Discord/app-1.0.9270` is never older than `Postman/app-11.80.0`.
 pub fn superseded(paths: &[PathBuf]) -> Vec<PathBuf> {
     let named: Vec<(&PathBuf, String, Vec<u64>)> = paths
         .iter()
         .filter_map(|p| {
             let name = p.file_name()?.to_str()?;
             let (product, version) = product_version(name)?;
-            Some((p, product.to_lowercase(), version))
+            let folder = p.parent()?.to_string_lossy().to_lowercase();
+            Some((p, format!("{folder}|{}", product.to_lowercase()), version))
         })
         .collect();
     named

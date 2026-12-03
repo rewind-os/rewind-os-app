@@ -1262,3 +1262,7 @@ Continue in Steam	Continuar en Steam
 Installed with Steam	Instalados con Steam
 Not played in a year	Sin jugar en un año
 {n} games	{n} juegos
+Older versions kept by self-updating apps	Versiones antiguas que guardan las apps que se actualizan solas
+Apps that update themselves with Squirrel (Discord, Slack, Postman, GitHub Desktop…) keep the version they updated from next to the new one, and the full package of an update. The newest version of each app stays; the packages are downloaded again when needed.	Las apps que se actualizan solas con Squirrel (Discord, Slack, Postman, GitHub Desktop…) guardan la versión desde la que se actualizaron junto a la nueva, y el paquete completo de una actualización. La versión más reciente de cada app se conserva; los paquetes se vuelven a descargar cuando hace falta.
+Update packages of self-updating apps	Paquetes de actualización de las apps que se actualizan solas
+The full package Squirrel keeps after each update of an app (Discord, Slack, Postman…). It is downloaded again when an update needs it.	El paquete completo que Squirrel guarda tras cada actualización de una app (Discord, Slack, Postman…). Se vuelve a descargar cuando una actualización lo necesita.

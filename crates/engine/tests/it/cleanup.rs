@@ -139,6 +139,51 @@ fn only_the_caches_of_older_ide_versions_go_and_the_newest_of_each_stays() -> st
 }
 
 #[test]
+fn self_updating_apps_keep_their_newest_version_and_other_apps_are_left_alone()
+-> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let local = root.path().join("Local");
+    let places = Places::from_pairs([("local_app_data", local.clone())]);
+    // Two Squirrel apps: Discord's only version is older than Postman's newest.
+    write(&local.join("Discord/Update.exe"), 10)?;
+    write(&local.join("Discord/app-1.0.9270/Discord.exe"), 4000)?;
+    write(
+        &local.join("Discord/packages/Discord-1.0.9175-full.nupkg"),
+        3000,
+    )?;
+    write(&local.join("Postman/Update.exe"), 10)?;
+    write(&local.join("Postman/app-11.43.4/Postman.exe"), 5000)?;
+    write(&local.join("Postman/app-11.80.0/Postman.exe"), 6000)?;
+    // Not a Squirrel app (no Update.exe): its versions and packages are its own business.
+    write(&local.join("Other/app-1.0/x.bin"), 7000)?;
+    write(&local.join("Other/app-2.0/x.bin"), 7000)?;
+    write(&local.join("Other/packages/thing.nupkg"), 7000)?;
+
+    let ids = vec![
+        "apps.old_versions".to_owned(),
+        "apps.update_packages".to_owned(),
+    ];
+    cleanup::run_in(cleanup::WINDOWS, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert!(!local.join("Postman/app-11.43.4").exists());
+    assert!(
+        !local
+            .join("Discord/packages/Discord-1.0.9175-full.nupkg")
+            .exists()
+    );
+    for kept in [
+        "Discord/app-1.0.9270/Discord.exe",
+        "Postman/app-11.80.0/Postman.exe",
+        "Discord/Update.exe",
+        "Other/app-1.0/x.bin",
+        "Other/packages/thing.nupkg",
+    ] {
+        assert!(local.join(kept).exists(), "{kept}");
+    }
+    Ok(())
+}
+
+#[test]
 fn a_version_is_only_a_trailing_number_with_a_dot() {
     use rewind_os_engine::cleanup::product_version;
     assert_eq!(

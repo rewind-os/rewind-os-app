@@ -45,6 +45,8 @@ pub enum Takes {
     Immediately,
     SignOut,
     Restart,
+    /// The browser reads its policies again when it starts.
+    BrowserRestart,
 }
 
 impl Takes {
@@ -54,6 +56,7 @@ impl Takes {
             Takes::Immediately => "Takes effect right away",
             Takes::SignOut => "Takes effect after signing out",
             Takes::Restart => "Takes effect after restarting",
+            Takes::BrowserRestart => "Takes effect when the browser starts again",
         }
     }
 }
@@ -123,6 +126,10 @@ const fn policy(hive: Hive, path: &'static str, name: &'static str, on: u32) -> 
 }
 
 const CDM: &str = r"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager";
+
+/// The policy both Chrome and Edge read: 1 blocks downloading on-device AI models and removes
+/// the one already downloaded.
+const LOCAL_AI_MODELS: &str = "GenAILocalFoundationalModelSettings";
 
 pub const CATALOG: &[Tweak] = &[
     Tweak {
@@ -296,6 +303,34 @@ pub const CATALOG: &[Tweak] = &[
             r"SOFTWARE\Policies\Microsoft\Dsh",
             "AllowNewsAndInterests",
             0,
+        )],
+    },
+    Tweak {
+        id: "features.chrome_ai_model",
+        name: "Chrome's on-device AI model",
+        description: "Chrome stops downloading its AI model (Gemini Nano, about 4 GB) and removes the one it has. The Chrome features that run AI on this computer stop working; those online stay.",
+        group: Group::Features,
+        recommended: false,
+        takes: Takes::BrowserRestart,
+        changes: &[policy(
+            Hive::LocalMachine,
+            r"SOFTWARE\Policies\Google\Chrome",
+            LOCAL_AI_MODELS,
+            1,
+        )],
+    },
+    Tweak {
+        id: "features.edge_ai_model",
+        name: "Edge's on-device AI model",
+        description: "Microsoft Edge stops downloading its AI model and removes the one it has. The Edge features that run AI on this computer stop working; those online stay.",
+        group: Group::Features,
+        recommended: false,
+        takes: Takes::BrowserRestart,
+        changes: &[policy(
+            Hive::LocalMachine,
+            r"SOFTWARE\Policies\Microsoft\Edge",
+            LOCAL_AI_MODELS,
+            1,
         )],
     },
     Tweak {

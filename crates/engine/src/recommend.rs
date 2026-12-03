@@ -116,6 +116,9 @@ pub struct Facts {
     pub startup_enabled: Option<usize>,
     /// Recommended "lighter Windows" settings not applied yet, on Windows.
     pub tweaks_pending: Option<usize>,
+    /// What Chrome's on-device AI model takes, while the setting that removes it is off
+    /// (Windows).
+    pub chrome_ai_model: Option<u64>,
     pub downloads: Option<(PathBuf, u64)>,
     /// Space that keeping one copy of each duplicate in Downloads would free.
     pub download_duplicates: Option<(PathBuf, u64)>,
@@ -427,6 +430,20 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    if let Some(bytes) = facts.chrome_ai_model
+        && bytes >= GB
+    {
+        out.push(Recommendation {
+            id: "chrome_ai_model",
+            level: Level::Tip,
+            title: "Chrome keeps an AI model of {size} on this computer",
+            detail: "It downloads it by itself. Turning off \"Chrome's on-device AI model\" makes Chrome remove it and not download it again; it can be turned back on.",
+            args: vec![("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::Lighten,
+        });
+    }
+
     if let Some(bytes) = facts.hibernation_file
         && bytes >= 4 * GB
         && system_drive_tight
@@ -642,6 +659,17 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                     .count()
             })
         });
+        let chrome_ai_model = s.spawn(|| {
+            let setting = tweaks::tweak("features.chrome_ai_model")?;
+            let off = tool_available("tweaks.list")
+                && tweaks::state(&tweaks::Registry, setting) != tweaks::State::Applied;
+            let model = rewind_os_platform::paths::Known::LocalAppData
+                .path()?
+                .join(r"Google\Chrome\User Data\OptGuideOnDeviceModel");
+            (off && model.is_dir()).then(|| {
+                crate::walk::measure(&model, &crate::walk::Filter::default(), &Task::new()).bytes
+            })
+        });
         let tweaks_pending = s.spawn(|| {
             (Os::current() == Os::Windows).then(|| {
                 tweaks::list()
@@ -821,6 +849,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             cleanup: cleanup.join().unwrap_or_default(),
             startup_enabled: startup_enabled.join().unwrap_or_default(),
             tweaks_pending: tweaks_pending.join().unwrap_or_default(),
+            chrome_ai_model: chrome_ai_model.join().unwrap_or_default(),
             downloads: downloads_size.join().unwrap_or_default(),
             download_duplicates: download_duplicates.join().unwrap_or_default(),
             leftovers: leftovers.join().unwrap_or_default(),

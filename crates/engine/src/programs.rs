@@ -81,9 +81,19 @@ fn windows_installed() -> Vec<InstalledProgram> {
         })
         .filter(|p| seen.insert((p.name.to_lowercase(), p.version.clone())))
         .collect();
+    // Store apps the person installed, which Windows keeps out of the uninstall entries.
+    let store_uses = crate::usage::windows_store_uses();
+    for mut app in crate::apps::user_apps() {
+        let family = app
+            .key
+            .strip_prefix(crate::apps::STORE_KEY)
+            .and_then(crate::apps::family_of);
+        app.last_used = family.and_then(|f| crate::usage::last_use_keyed(&f, &store_uses));
+        programs.push(app);
+    }
     programs.sort_by_key(|p| p.name.to_lowercase());
     let uses = crate::usage::windows_uses();
-    for p in &mut programs {
+    for p in programs.iter_mut().filter(|p| p.manager.is_none()) {
         p.last_used = program_folder(p)
             .and_then(|f| crate::usage::last_use_in(&f, &uses))
             .or_else(|| crate::usage::last_use_named(&p.name, &uses));
@@ -320,11 +330,18 @@ fn read(hive: Hive, base: &str, tag: &str, sub: &str) -> Option<InstalledProgram
 
 /// Starts the uninstaller the program registered. It shows its own window; this returns as
 /// soon as it started.
-pub fn start_uninstaller(key: &str) -> Result<()> {
+pub fn start_uninstaller(key: &str) -> Result<&'static str> {
     match rewind_os_platform::Os::current() {
-        rewind_os_platform::Os::Linux => return crate::packages::uninstall(key),
-        rewind_os_platform::Os::MacOs => return crate::macapps::uninstall(key),
+        rewind_os_platform::Os::Linux => {
+            return crate::packages::uninstall(key).map(|()| "The program was uninstalled");
+        }
+        rewind_os_platform::Os::MacOs => {
+            return crate::macapps::uninstall(key).map(|()| "The app was moved to the Trash");
+        }
         rewind_os_platform::Os::Windows => {}
+    }
+    if let Some(full) = key.strip_prefix(crate::apps::STORE_KEY) {
+        return crate::apps::remove_user_app(full);
     }
     let program = installed()
         .into_iter()
@@ -333,7 +350,26 @@ pub fn start_uninstaller(key: &str) -> Result<()> {
     let command = program
         .uninstall_command
         .ok_or_else(|| EngineError::NotFound(format!("{key}: no uninstall command")))?;
-    launch(&command)
+    launch(&command).map(|()| "The program's uninstaller was started")
+}
+
+/// What uninstalling `program` does, as the confirmation says it, with `{name}` (English;
+/// translate with `rewind_os_i18n::trf`).
+pub fn consequence(program: &InstalledProgram) -> &'static str {
+    if program.key.starts_with(crate::apps::STORE_KEY) {
+        return "{name} will be removed for your account, with what it keeps on this computer. It can be installed again from the Microsoft Store.";
+    }
+    match rewind_os_platform::Os::current() {
+        rewind_os_platform::Os::Windows => {
+            "This starts the uninstaller of {name}. Follow its steps; afterwards, search for leftovers."
+        }
+        rewind_os_platform::Os::MacOs => {
+            "{name} will be moved to the Trash, where you can put it back. Its settings in ~/Library stay."
+        }
+        rewind_os_platform::Os::Linux => {
+            "{name} will be removed with the package manager, which asks for your password. Its settings in your home folder stay. If removing it would take other packages along, Rewind OS stops."
+        }
+    }
 }
 
 /// Refusal when the person declined the administrator prompt of the uninstaller.

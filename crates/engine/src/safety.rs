@@ -725,3 +725,29 @@ pub fn is_oem_driver_name(name: &str) -> bool {
         .and_then(|rest| rest.strip_suffix(".inf"))
         .is_some_and(|n| !n.is_empty() && n.len() <= 6 && n.bytes().all(|b| b.is_ascii_digit()))
 }
+
+/// Whether the folder `data` (a Store app's data folder) holds a virtual disk, a few levels
+/// down. A WSL distribution keeps its whole Linux in one (`LocalState/ext4.vhdx`), and removing
+/// its app deletes it, so such an app is never removed.
+pub fn holds_a_virtual_disk(data: &Path) -> bool {
+    fn look(dir: &Path, depth: u8) -> bool {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .any(|entry| {
+                let path = entry.path();
+                let Ok(meta) = std::fs::symlink_metadata(&path) else {
+                    return false;
+                };
+                if meta.is_dir() {
+                    depth > 0 && look(&path, depth - 1)
+                } else {
+                    path.extension().is_some_and(|e| {
+                        e.eq_ignore_ascii_case("vhdx") || e.eq_ignore_ascii_case("vhd")
+                    })
+                }
+            })
+    }
+    look(data, 3)
+}

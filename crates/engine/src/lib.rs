@@ -268,6 +268,11 @@ pub const TOOLS: &[ToolSpec] = &[
         .changes(),
     ToolSpec::new("programs.list", "List installed programs"),
     ToolSpec::new(
+        "programs.measure",
+        "Measure what each installed program's folder takes on the disk, and list the programs with those sizes",
+    )
+    .only(WINDOWS),
+    ToolSpec::new(
         "programs.uninstall",
         "Uninstall a program: its own uninstaller on Windows, the package manager on Linux, the Trash on macOS",
     )
@@ -597,6 +602,8 @@ pub enum Request {
     CleanupRun { categories: Vec<String> },
     #[serde(rename = "programs.list")]
     ProgramsList,
+    #[serde(rename = "programs.measure")]
+    ProgramsMeasure,
     #[serde(rename = "programs.uninstall")]
     ProgramUninstall { key: String },
     #[serde(rename = "leftovers.find")]
@@ -859,6 +866,7 @@ impl Engine {
                 cleanup::run(&categories, task).map(Response::CleanupDone)
             }
             Request::ProgramsList => Ok(Response::Programs(programs::installed())),
+            Request::ProgramsMeasure => programs::measure(task).map(Response::Programs),
             Request::ProgramUninstall { key } => {
                 programs::start_uninstaller(&key)?;
                 Ok(Response::Done(match Os::current() {
@@ -1024,6 +1032,7 @@ impl Request {
             Request::CleanupPreview { .. } => "cleanup.preview",
             Request::CleanupRun { .. } => "cleanup.run",
             Request::ProgramsList => "programs.list",
+            Request::ProgramsMeasure => "programs.measure",
             Request::ProgramUninstall { .. } => "programs.uninstall",
             Request::LeftoversFind => "leftovers.find",
             Request::RegistryLeftovers => "leftovers.registry",

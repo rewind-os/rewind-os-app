@@ -401,7 +401,9 @@ impl App {
             | Purpose::Schedule
             | Purpose::ScheduleSet => self.cleanup.finished(purpose, outcome),
             Purpose::Startup | Purpose::StartupSet => self.startup.finished(purpose, outcome),
-            Purpose::Programs | Purpose::Uninstall => self.programs.finished(purpose, outcome),
+            Purpose::Programs | Purpose::Measure | Purpose::Uninstall => {
+                self.programs.finished(purpose, outcome)
+            }
             Purpose::Duplicates | Purpose::DuplicatesTrash => {
                 self.duplicates.finished(purpose, outcome);
                 Vec::new()
@@ -525,7 +527,7 @@ impl App {
                     View::Scan => self.scan.hints(jobs),
                     View::Cleanup => self.cleanup.hints(jobs),
                     View::Startup => self.startup.hints(),
-                    View::Programs => self.programs.hints(),
+                    View::Programs => self.programs.hints(jobs),
                     View::Duplicates => self.duplicates.hints(jobs),
                     View::Leftovers => self.leftovers.hints(jobs),
                     View::BuildFolders => self.build_folders.hints(jobs),

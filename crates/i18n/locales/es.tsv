@@ -1235,3 +1235,11 @@ Least recently opened	Abiertos hace más tiempo
 Last opened	Abierto por última vez
 {n} programs you have not opened in a year take {size}	{n} programas que no has abierto en un año ocupan {size}
 Uninstall the ones you no longer need with their own uninstaller.	Desinstala los que ya no necesites con su propio desinstalador.
+Measure what each installed program's folder takes on the disk, and list the programs with those sizes	Mide lo que ocupa en el disco la carpeta de cada programa instalado y lista los programas con esos tamaños
+Measuring stopped. The sizes measured so far are kept.	Medición detenida. Se guardan los tamaños medidos hasta ahora.
+Each program's folder was measured.	Se ha medido la carpeta de cada programa.
+Measure sizes	Medir tamaños
+Measures what each program's folder takes on the disk. Installers often report no size, or an old one.	Mide lo que ocupa en el disco la carpeta de cada programa. Los instaladores a menudo no indican tamaño, o uno antiguo.
+Size on disk	Tamaño en disco
+Measured where a program has its own folder	Medido donde un programa tiene su propia carpeta
+Measuring each program's folder	Midiendo la carpeta de cada programa

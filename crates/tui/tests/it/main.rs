@@ -259,6 +259,7 @@ fn uninstalling_asks_first_and_names_the_program_under_the_cursor() {
         scope: rewind_os_engine::programs::Scope::Machine,
         manager: Some("APT"),
         last_used: None,
+        measured_bytes: None,
     };
     let mut app = App::new(PathBuf::from("."));
     press(&mut app, &[KeyCode::Char('5')]);

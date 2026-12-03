@@ -744,12 +744,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .into_iter()
                 .filter(|p| p.last_used.is_some_and(|at| at < since))
                 .collect();
-            (!old.is_empty()).then(|| {
-                (
-                    old.len(),
-                    old.iter().filter_map(|p| p.estimated_bytes).sum::<u64>(),
-                )
-            })
+            (!old.is_empty()).then(|| (old.len(), old.iter().filter_map(|p| p.size()).sum::<u64>()))
         });
         let docker = s.spawn(|| {
             crate::docker::installed()

@@ -36,6 +36,8 @@ pub struct State {
     /// The program whose uninstall is being confirmed.
     pub confirming: Option<InstalledProgram>,
     pub note: Option<(String, bool)>,
+    /// Measuring was stopped with Esc.
+    measure_stopped: bool,
     started: bool,
 }
 
@@ -63,7 +65,7 @@ impl State {
             .collect();
         match self.sort {
             Sort::Name => {}
-            Sort::Size => shown.sort_by_key(|p| std::cmp::Reverse(p.estimated_bytes.unwrap_or(0))),
+            Sort::Size => shown.sort_by_key(|p| std::cmp::Reverse(p.size().unwrap_or(0))),
             Sort::Date => shown.sort_by_key(|p| std::cmp::Reverse(p.installed_on)),
             // Least recently opened first; programs whose last use is unknown at the end.
             Sort::Unused => shown.sort_by_key(|p| (p.last_used.is_none(), p.last_used)),
@@ -99,6 +101,13 @@ impl State {
             }
             return Vec::new();
         }
+        if jobs.running(Purpose::Measure).is_some() {
+            if key.code == KeyCode::Esc {
+                self.measure_stopped = true;
+                return vec![Effect::Stop(Purpose::Measure)];
+            }
+            return Vec::new();
+        }
         if jobs.running(Purpose::Programs).is_some() {
             return Vec::new();
         }
@@ -110,6 +119,11 @@ impl State {
             KeyCode::Char('r') => {
                 self.note = None;
                 return vec![Effect::Run(Purpose::Programs, Request::ProgramsList)];
+            }
+            KeyCode::Char('m') if can_measure() => {
+                self.note = None;
+                self.measure_stopped = false;
+                return vec![Effect::Run(Purpose::Measure, Request::ProgramsMeasure)];
             }
             KeyCode::Char('s') => {
                 self.sort = match self.sort {
@@ -138,6 +152,17 @@ impl State {
 
     pub fn finished(&mut self, purpose: Purpose, outcome: Result<Response, String>) -> Vec<Effect> {
         match (purpose, outcome) {
+            (Purpose::Measure, Ok(Response::Programs(programs))) => {
+                let text = if std::mem::take(&mut self.measure_stopped) {
+                    tr("Measuring stopped. The sizes measured so far are kept.")
+                } else {
+                    tr("Each program's folder was measured.")
+                };
+                self.note = Some((text.to_owned(), false));
+                self.cursor = self.cursor.min(programs.len().saturating_sub(1));
+                self.programs = Some(programs);
+                Vec::new()
+            }
             (Purpose::Programs, Ok(Response::Programs(programs))) => {
                 self.cursor = self.cursor.min(programs.len().saturating_sub(1));
                 self.programs = Some(programs);
@@ -155,20 +180,27 @@ impl State {
         }
     }
 
-    pub fn hints(&self) -> Vec<(&'static str, &'static str)> {
+    pub fn hints(&self, jobs: &Jobs) -> Vec<(&'static str, &'static str)> {
+        if jobs.running(Purpose::Measure).is_some() {
+            return vec![("Esc", tr("Stop"))];
+        }
         if self.confirming.is_some() {
             return vec![("y", tr("Uninstall")), ("n", tr("Cancel"))];
         }
         if self.filter.editing {
             return vec![("Enter", tr("Done")), ("Esc", tr("Clear"))];
         }
-        vec![
+        let mut hints = vec![
             ("↑↓", tr("Move")),
             ("u", tr("Uninstall…")),
             ("/", tr("Filter")),
             ("s", tr("Sort by")),
-            ("r", tr("Refresh")),
-        ]
+        ];
+        if can_measure() {
+            hints.push(("m", tr("Measure sizes")));
+        }
+        hints.push(("r", tr("Refresh")));
+        hints
     }
 
     pub fn draw(&self, frame: &mut Frame, area: Rect, jobs: &Jobs) {
@@ -195,6 +227,25 @@ impl State {
                 ));
             }
             None => {}
+        }
+        if let Some(running) = jobs.running(Purpose::Measure) {
+            let mut line = vec![Span::styled(
+                tr("Measuring each program's folder"),
+                style::heading(),
+            )];
+            if running.progress.bytes > 0 {
+                line.push(Span::styled(
+                    format!(" · {}", bytes(running.progress.bytes)),
+                    style::size(),
+                ));
+            }
+            if !running.progress.detail.is_empty() {
+                line.push(Span::styled(
+                    format!(" · {}", running.progress.detail),
+                    style::muted(),
+                ));
+            }
+            top.push(Line::from(line));
         }
         if let Some((text, error)) = &self.note {
             top.push(Line::styled(
@@ -224,7 +275,7 @@ impl State {
                 Line::from(p.name.clone()),
                 Line::styled(p.version.clone().unwrap_or_default(), style::muted()),
                 Line::styled(
-                    p.estimated_bytes
+                    p.size()
                         .map(|b| format!("{:>10}", bytes(b)))
                         .unwrap_or_default(),
                     style::size(),
@@ -272,6 +323,9 @@ impl State {
                 Scope::User => tr("Only you"),
             };
             lines.push(field(tr("Installed for"), scope));
+            if let Some(size) = p.measured_bytes {
+                lines.push(field(tr("Size on disk"), &bytes(size)));
+            }
             if let Some(size) = p.estimated_bytes {
                 lines.push(field(tr("Size the installer declared"), &bytes(size)));
             }
@@ -292,6 +346,11 @@ impl State {
             draw_confirm(frame, area, program);
         }
     }
+}
+
+/// Whether this system measures programs' folders (`programs.measure`).
+fn can_measure() -> bool {
+    rewind_os_engine::tool("programs.measure").is_some_and(|t| t.available())
 }
 
 /// What uninstalling does on this system, as the app says it.

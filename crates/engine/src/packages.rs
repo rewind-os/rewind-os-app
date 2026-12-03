@@ -47,6 +47,7 @@ fn program(manager: &'static str, name: &str) -> InstalledProgram {
         scope: Scope::Machine,
         manager: Some(manager),
         last_used: None,
+        measured_bytes: None,
     }
 }
 

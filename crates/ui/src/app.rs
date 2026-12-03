@@ -22,6 +22,7 @@ pub enum Page {
     BuildFolders,
     VirtualDisks,
     Programs,
+    Games,
     Startup,
     Lighten,
     Maintenance,
@@ -52,7 +53,7 @@ impl Group {
                 Page::BuildFolders,
                 Page::VirtualDisks,
             ],
-            Group::Programs => &[Page::Programs, Page::Startup, Page::Processes],
+            Group::Programs => &[Page::Programs, Page::Games, Page::Startup, Page::Processes],
             Group::System => &[Page::Lighten, Page::Maintenance, Page::Disks],
         }
     }
@@ -111,7 +112,7 @@ impl Group {
 }
 
 impl Page {
-    const ALL: [Page; 13] = [
+    const ALL: [Page; 14] = [
         Page::Overview,
         Page::Analyzer,
         Page::Duplicates,
@@ -120,6 +121,7 @@ impl Page {
         Page::BuildFolders,
         Page::VirtualDisks,
         Page::Programs,
+        Page::Games,
         Page::Startup,
         Page::Lighten,
         Page::Maintenance,
@@ -138,6 +140,7 @@ impl Page {
             Page::BuildFolders => &["dev.find"],
             Page::VirtualDisks => &["vdisk.list"],
             Page::Programs => &["programs.list"],
+            Page::Games => &["games.list"],
             Page::Startup => &["startup.list"],
             Page::Lighten => &["tweaks.list"],
             // Every card of the page: it shows when one of them works here.
@@ -175,6 +178,7 @@ impl Page {
             Page::BuildFolders => "Build folders",
             Page::VirtualDisks => "Virtual disks",
             Page::Programs => "Installed programs",
+            Page::Games => "Games",
             Page::Startup => "Startup programs",
             Page::Lighten => "Make Windows lighter",
             Page::Maintenance => "Maintenance",
@@ -195,6 +199,7 @@ impl Page {
             Page::BuildFolders => Glyph::BuildFolders,
             Page::VirtualDisks => Glyph::Stack,
             Page::Programs => Glyph::Programs,
+            Page::Games => Glyph::Games,
             Page::Startup => Glyph::Startup,
             Page::Lighten => Glyph::Lighten,
             Page::Maintenance => Glyph::Maintenance,
@@ -215,6 +220,7 @@ impl Page {
             }
             Page::VirtualDisks => "WSL and Docker disks that kept space Windows can have back",
             Page::Programs => "Uninstall what you no longer use",
+            Page::Games => "What each game takes and when you last played it",
             Page::Startup => "Choose what starts with the system",
             Page::Lighten => "Turn off ads, tracking and extras you do not use",
             Page::Maintenance => "The system's own maintenance tools",
@@ -270,6 +276,8 @@ pub struct Shared {
     pub leftovers_request: bool,
     /// Home asked to show installed programs least recently opened first.
     pub programs_by_use: bool,
+    /// Home asked to show the games least recently played first.
+    pub games_by_play: bool,
     pub relaunch: Option<Job>,
     /// Program icons, shared by the pages that list programs.
     pub icons: crate::icons::IconCache,
@@ -391,6 +399,7 @@ pub struct App {
     leftovers: pages::leftovers::State,
     build_folders: pages::build_folders::State,
     vdisks: pages::vdisks::State,
+    games: pages::games::State,
     programs: pages::programs::State,
     startup: pages::startup::State,
     lighten: pages::lighten::State,
@@ -425,6 +434,7 @@ impl App {
                 cleanup_request: None,
                 leftovers_request: false,
                 programs_by_use: false,
+                games_by_play: false,
                 relaunch: None,
                 icons: Default::default(),
             },
@@ -438,6 +448,7 @@ impl App {
             leftovers: Default::default(),
             build_folders: Default::default(),
             vdisks: Default::default(),
+            games: Default::default(),
             programs: Default::default(),
             startup: Default::default(),
             lighten: Default::default(),
@@ -458,6 +469,7 @@ impl App {
             || self.leftovers.busy()
             || self.build_folders.busy()
             || self.vdisks.busy()
+            || self.games.busy()
             || self.programs.busy()
             || self.startup.busy()
             || self.lighten.busy()
@@ -712,6 +724,7 @@ impl eframe::App for App {
                     Page::BuildFolders => self.build_folders.ui(ui, shared),
                     Page::VirtualDisks => self.vdisks.ui(ui, shared),
                     Page::Programs => self.programs.ui(ui, shared),
+                    Page::Games => self.games.ui(ui, shared),
                     Page::Startup => self.startup.ui(ui, shared),
                     Page::Lighten => self.lighten.ui(ui, shared),
                     Page::Maintenance => self.maintenance.ui(ui, shared),

@@ -1243,3 +1243,22 @@ Measures what each program's folder takes on the disk. Installers often report n
 Size on disk	Tamaño en disco
 Measured where a program has its own folder	Medido donde un programa tiene su propia carpeta
 Measuring each program's folder	Midiendo la carpeta de cada programa
+List the games installed with Steam: what each takes and when it was last played	Lista los juegos instalados con Steam: lo que ocupa cada uno y cuándo se jugó por última vez
+Ask Steam to uninstall a game (Steam asks to confirm and removes it)	Pide a Steam que desinstale un juego (Steam pide confirmación y lo elimina)
+Asked Steam to uninstall a game	Se pidió a Steam desinstalar un juego
+Steam asks you to confirm uninstalling the game.	Steam te pide que confirmes la desinstalación del juego.
+{n} games you have not played in a year take {size}	{n} juegos a los que no has jugado en un año ocupan {size}
+Steam uninstalls them and installs them again whenever you want to play.	Steam los desinstala y los vuelve a instalar cuando quieras jugar.
+Games	Juegos
+What each game takes and when you last played it	Lo que ocupa cada juego y cuándo jugaste por última vez
+Games installed with Steam. Steam uninstalls a game and installs it again whenever you want to play.	Juegos instalados con Steam. Steam desinstala un juego y lo vuelve a instalar cuando quieras jugar.
+Least recently played	Jugado hace más tiempo
+No games installed with Steam were found.	No se encontraron juegos instalados con Steam.
+Last played {date}	Jugado por última vez el {date}
+No record of when it was played	Sin registro de cuándo se jugó
+Uninstall {name}?	¿Desinstalar {name}?
+Steam opens and asks you to confirm. It removes the game ({size}); your saves in Steam Cloud stay, and Steam installs it again whenever you want.	Steam se abre y te pide que confirmes. Elimina el juego ({size}); tus partidas en Steam Cloud se conservan y Steam lo vuelve a instalar cuando quieras.
+Continue in Steam	Continuar en Steam
+Installed with Steam	Instalados con Steam
+Not played in a year	Sin jugar en un año
+{n} games	{n} juegos

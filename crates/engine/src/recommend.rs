@@ -64,6 +64,8 @@ pub enum Action {
     Maintenance,
     /// Open installed programs, least recently opened first.
     UnusedPrograms,
+    /// Open the games, least recently played first.
+    Games,
     /// Open junk cleanup, where the scheduled cleanup is turned on.
     Schedule,
 }
@@ -150,6 +152,8 @@ pub struct Facts {
     /// Programs last opened over a year ago (known last use only): how many and the size their
     /// installers declared.
     pub unused_programs: Option<(usize, u64)>,
+    /// Games last played over a year ago (known last play only): how many and what they take.
+    pub unplayed_games: Option<(usize, u64)>,
 }
 
 /// A program not opened for this long is worth asking about.
@@ -552,6 +556,21 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    if let Some((n, bytes)) = facts.unplayed_games
+        && n > 0
+        && bytes >= GB
+    {
+        out.push(Recommendation {
+            id: "unplayed_games",
+            level: Level::Tip,
+            title: "{n} games you have not played in a year take {size}",
+            detail: "Steam uninstalls them and installs them again whenever you want to play.",
+            args: vec![("n", n.to_string()), ("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::Games,
+        });
+    }
+
     // macOS frees them itself when space runs short; worth a word only when the drive is tight.
     if let Some(n) = facts.local_snapshots.filter(|n| *n > 0)
         && system_drive_tight
@@ -746,6 +765,14 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .collect();
             (!old.is_empty()).then(|| (old.len(), old.iter().filter_map(|p| p.size()).sum::<u64>()))
         });
+        let unplayed_games = s.spawn(|| {
+            let since = chrono::Utc::now() - chrono::Duration::days(UNUSED_DAYS);
+            let old: Vec<_> = crate::games::list()
+                .into_iter()
+                .filter(|g| g.last_played.is_some_and(|at| at < since))
+                .collect();
+            (!old.is_empty()).then(|| (old.len(), old.iter().map(|g| g.bytes).sum::<u64>()))
+        });
         let docker = s.spawn(|| {
             crate::docker::installed()
                 .then(|| crate::docker::report(&crate::Task::new()))
@@ -816,6 +843,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             schedule_off: schedule_off.join().unwrap_or_default(),
             local_snapshots: local_snapshots.join().unwrap_or_default(),
             unused_programs: unused_programs.join().unwrap_or_default(),
+            unplayed_games: unplayed_games.join().unwrap_or_default(),
         }
     });
     rules(&facts)

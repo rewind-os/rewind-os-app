@@ -14,6 +14,7 @@ pub mod duplicates;
 pub mod elevated;
 pub mod empty;
 pub mod format;
+pub mod games;
 pub mod history;
 pub mod icons;
 pub mod kept;
@@ -267,6 +268,15 @@ pub const TOOLS: &[ToolSpec] = &[
         .admin(AdminNeed::Partly)
         .changes(),
     ToolSpec::new("programs.list", "List installed programs"),
+    ToolSpec::new(
+        "games.list",
+        "List the games installed with Steam: what each takes and when it was last played",
+    ),
+    ToolSpec::new(
+        "games.uninstall",
+        "Ask Steam to uninstall a game (Steam asks to confirm and removes it)",
+    )
+    .changes(),
     ToolSpec::new(
         "programs.measure",
         "Measure what each installed program's folder takes on the disk, and list the programs with those sizes",
@@ -604,6 +614,11 @@ pub enum Request {
     ProgramsList,
     #[serde(rename = "programs.measure")]
     ProgramsMeasure,
+    #[serde(rename = "games.list")]
+    GamesList,
+    /// `app_id` as `games.list` gives it.
+    #[serde(rename = "games.uninstall")]
+    GameUninstall { app_id: u32 },
     #[serde(rename = "programs.uninstall")]
     ProgramUninstall { key: String },
     #[serde(rename = "leftovers.find")]
@@ -766,6 +781,7 @@ pub enum Response {
     CleanupDone(Vec<cleanup::CategoryResult>),
     CleanupPreview(cleanup::Preview),
     Programs(Vec<programs::InstalledProgram>),
+    Games(Vec<games::Game>),
     Leftovers(Vec<leftovers::Leftover>),
     RegistryLeftovers(Vec<leftovers::RegistryLeftover>),
     Trashed(Vec<TrashResult>),
@@ -867,6 +883,8 @@ impl Engine {
             }
             Request::ProgramsList => Ok(Response::Programs(programs::installed())),
             Request::ProgramsMeasure => programs::measure(task).map(Response::Programs),
+            Request::GamesList => Ok(Response::Games(games::list())),
+            Request::GameUninstall { app_id } => games::uninstall(app_id).map(Response::Done),
             Request::ProgramUninstall { key } => {
                 programs::start_uninstaller(&key)?;
                 Ok(Response::Done(match Os::current() {
@@ -1033,6 +1051,8 @@ impl Request {
             Request::CleanupRun { .. } => "cleanup.run",
             Request::ProgramsList => "programs.list",
             Request::ProgramsMeasure => "programs.measure",
+            Request::GamesList => "games.list",
+            Request::GameUninstall { .. } => "games.uninstall",
             Request::ProgramUninstall { .. } => "programs.uninstall",
             Request::LeftoversFind => "leftovers.find",
             Request::RegistryLeftovers => "leftovers.registry",

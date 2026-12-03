@@ -136,6 +136,28 @@ pub fn open_web(url: &str) -> Result<()> {
     }
 }
 
+/// Asks Steam to uninstall the game `app_id` (`steam://uninstall/<id>`): Steam shows its own
+/// confirmation and removes the game. Steam has to be installed.
+pub fn steam_uninstall(app_id: u32) -> Result<()> {
+    let url = format!("steam://uninstall/{app_id}");
+    #[cfg(windows)]
+    {
+        spawned(
+            "explorer.exe",
+            process::command("explorer.exe").arg(url).spawn(),
+        )
+    }
+    #[cfg(not(windows))]
+    {
+        let program = if cfg!(target_os = "macos") {
+            "open"
+        } else {
+            "xdg-open"
+        };
+        spawned(program, process::command(program).arg(url).spawn())
+    }
+}
+
 /// The path as explorer.exe understands it: backslashes, without the `\\?\` prefix.
 #[cfg(any(windows, test))]
 fn explorer_path(path: &Path) -> String {

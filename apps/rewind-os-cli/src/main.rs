@@ -99,6 +99,17 @@ enum Command {
         #[arg(long)]
         measure: bool,
     },
+    /// Games installed with Steam: what each takes and when it was last played.
+    Games {
+        /// Least recently played first, instead of largest first.
+        #[arg(long)]
+        by_play: bool,
+        /// Ask Steam to uninstall the game with this id (Steam asks to confirm).
+        #[arg(long, value_name = "APP_ID")]
+        uninstall: Option<u32>,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Start a program's own uninstaller (KEY from `programs --json`).
     Uninstall {
         key: String,
@@ -484,6 +495,9 @@ enum Maintenance {
         yes: bool,
     },
 }
+
+/// `games --by-play`: the list least recently played first.
+static GAMES_BY_PLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// How the previous Windows installation goes away: Windows' own cleanup.
 const UPGRADE_HOW: &str = "Windows removes it in Settings → System → Storage → Temporary files → Previous Windows installation(s) (rewind-os-cli upgrade settings opens it). After that, going back to the previous version of Windows is no longer possible.";
@@ -918,6 +932,18 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         }
         Command::Programs { measure: true } => Request::ProgramsMeasure,
         Command::Programs { measure: false } => Request::ProgramsList,
+        Command::Games {
+            uninstall: Some(app_id),
+            yes,
+            ..
+        } => {
+            confirm(yes)?;
+            Request::GameUninstall { app_id }
+        }
+        Command::Games { by_play, .. } => {
+            GAMES_BY_PLAY.store(by_play, std::sync::atomic::Ordering::Relaxed);
+            Request::GamesList
+        }
         Command::Uninstall { key, yes } => {
             confirm(yes)?;
             Request::ProgramUninstall { key }
@@ -1384,6 +1410,35 @@ fn print_human(response: &Response, top: usize) {
                 "\n{}: {}",
                 paint::heading(tr("Freed")),
                 paint::size(bytes(freed))
+            );
+        }
+        Response::Games(games) => {
+            if games.is_empty() {
+                println!("{}", tr("No games installed with Steam were found."));
+                return;
+            }
+            let mut games: Vec<&rewind_os_engine::games::Game> = games.iter().collect();
+            if GAMES_BY_PLAY.load(std::sync::atomic::Ordering::Relaxed) {
+                games.sort_by_key(|g| (g.last_played.is_none(), g.last_played));
+            }
+            for g in &games {
+                // When it was last played, where Steam recorded it; blank when unknown.
+                let played = g
+                    .last_played
+                    .map(rewind_os_engine::format::local_date)
+                    .unwrap_or_default();
+                println!(
+                    "{}  {:>8}  {:<10}  {}",
+                    paint::size(format!("{:>10}", bytes(g.bytes))),
+                    g.app_id,
+                    played,
+                    g.name
+                );
+            }
+            println!(
+                "\n{}: {}",
+                paint::heading(tr("Space they take")),
+                paint::size(bytes(games.iter().map(|g| g.bytes).sum()))
             );
         }
         Response::Programs(programs) => {

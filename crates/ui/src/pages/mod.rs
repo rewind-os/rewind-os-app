@@ -3,6 +3,7 @@ pub mod build_folders;
 pub mod cleanup;
 pub mod disks;
 pub mod duplicates;
+pub mod games;
 pub mod leftovers;
 pub mod lighten;
 pub mod maintenance;

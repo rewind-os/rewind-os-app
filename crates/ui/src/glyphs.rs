@@ -22,6 +22,7 @@ pub enum Glyph {
     Download,
     Stack,
     Battery,
+    Games,
 }
 
 /// Draws `glyph` centred in `rect` (any size; drawn at 16 points).
@@ -159,6 +160,18 @@ pub fn paint(painter: &Painter, rect: Rect, glyph: Glyph, color: Color32) {
                     color,
                 );
             }
+        }
+        Glyph::Games => {
+            // A game controller: its body, a cross on the left and two buttons on the right.
+            rounded(
+                painter,
+                Rect::from_min_max(p(1.5, 4.5), p(14.5, 12.5)),
+                stroke,
+            );
+            line(vec![p(3.75, 8.5), p(7.25, 8.5)]);
+            line(vec![p(5.5, 6.75), p(5.5, 10.25)]);
+            painter.circle_filled(p(10.5, 9.75), 1.0, color);
+            painter.circle_filled(p(12.25, 7.5), 1.0, color);
         }
         Glyph::Stack => {
             // Two disks in a stack: a drive file holding a drive.

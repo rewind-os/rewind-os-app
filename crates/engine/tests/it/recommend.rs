@@ -409,3 +409,19 @@ fn games_unplayed_for_a_year_are_named_only_when_they_take_a_gigabyte() {
     assert!(advice(Some((2, 300 * 1024 * 1024))).is_none());
     assert!(advice(Some((2, 30 * GB))).is_some_and(|r| r.action == Action::Games));
 }
+
+#[test]
+fn chrome_s_ai_model_is_named_from_a_gigabyte_and_leads_to_the_setting() {
+    let advice = |chrome_ai_model| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            chrome_ai_model,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "chrome_ai_model")
+    };
+    assert!(advice(None).is_none());
+    assert!(advice(Some(200 * 1024 * 1024)).is_none());
+    assert!(advice(Some(4 * GB)).is_some_and(|r| r.action == Action::Lighten));
+}

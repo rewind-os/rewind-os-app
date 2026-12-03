@@ -1262,3 +1262,6 @@ Continue in Steam	Continuar en Steam
 Installed with Steam	Instalados con Steam
 Not played in a year	Sin jugar en un año
 {n} games	{n} juegos
+This app keeps a virtual disk in its data (a WSL Linux distribution does), and uninstalling it would delete the disk with everything inside. Rewind OS does not uninstall it; if you want to, export what you need first and use wsl --unregister.	Esta app guarda un disco virtual entre sus datos (como una distribución Linux de WSL), y desinstalarla borraría el disco con todo lo que contiene. Rewind OS no la desinstala; si quieres hacerlo, exporta primero lo que necesites y usa wsl --unregister.
+The app was removed. It can be installed again from the Microsoft Store.	Se ha quitado la app. Se puede volver a instalar desde Microsoft Store.
+{name} will be removed for your account, with what it keeps on this computer. It can be installed again from the Microsoft Store.	{name} se quitará de tu cuenta, junto con lo que guarda en este equipo. Se puede volver a instalar desde Microsoft Store.

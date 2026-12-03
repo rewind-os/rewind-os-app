@@ -355,20 +355,10 @@ fn can_measure() -> bool {
 
 /// What uninstalling does on this system, as the app says it.
 fn consequence(program: &InstalledProgram) -> String {
-    match Os::current() {
-        Os::Windows => trf(
-            "This starts the uninstaller of {name}. Follow its steps; afterwards, search for leftovers.",
-            &[("name", &program.name)],
-        ),
-        Os::MacOs => trf(
-            "{name} will be moved to the Trash, where you can put it back. Its settings in ~/Library stay.",
-            &[("name", &program.name)],
-        ),
-        Os::Linux => trf(
-            "{name} will be removed with the package manager, which asks for your password. Its settings in your home folder stay. If removing it would take other packages along, Rewind OS stops.",
-            &[("name", &program.name)],
-        ),
-    }
+    trf(
+        rewind_os_engine::programs::consequence(program),
+        &[("name", &program.name)],
+    )
 }
 
 fn draw_confirm(frame: &mut Frame, area: Rect, program: &InstalledProgram) {

@@ -67,6 +67,23 @@ pub fn parse_user_assist(
     Some((path, filetime(ticks)?))
 }
 
+/// One UserAssist value of a Store app (`<package family>!<app>`): the package family and when
+/// the app last started.
+pub fn parse_user_assist_app(encoded_name: &str, data: &[u8]) -> Option<(String, DateTime<Utc>)> {
+    let name = rot13(encoded_name);
+    let (family, app) = name.split_once('!')?;
+    let shaped = family.contains('_')
+        && !app.is_empty()
+        && family
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'));
+    if !shaped {
+        return None;
+    }
+    let ticks = u64::from_le_bytes(data.get(60..68)?.try_into().ok()?);
+    Some((family.to_owned(), filetime(ticks)?))
+}
+
 /// The newest use among `uses` of a program installed in `location` (any program inside it).
 pub fn last_use_in(location: &Path, uses: &[(PathBuf, DateTime<Utc>)]) -> Option<DateTime<Utc>> {
     let norm = |p: &Path| {
@@ -190,6 +207,25 @@ pub fn windows_uses() -> Vec<(PathBuf, DateTime<Utc>)> {
 
 #[cfg(not(windows))]
 pub fn windows_uses() -> Vec<(PathBuf, DateTime<Utc>)> {
+    Vec::new()
+}
+
+/// Every Store app start Windows recorded for the current user: package family and last start.
+#[cfg(windows)]
+pub fn windows_store_uses() -> Vec<(String, DateTime<Utc>)> {
+    use rewind_os_platform::registry::{self, Hive, Value};
+    USER_ASSIST
+        .iter()
+        .flat_map(|key| registry::values(Hive::CurrentUser, key))
+        .filter_map(|(name, value)| match value {
+            Value::Binary(bytes) => parse_user_assist_app(&name, &bytes),
+            _ => None,
+        })
+        .collect()
+}
+
+#[cfg(not(windows))]
+pub fn windows_store_uses() -> Vec<(String, DateTime<Utc>)> {
     Vec::new()
 }
 
@@ -425,6 +461,14 @@ mod tests {
             .is_none()
         );
         assert!(parse_user_assist(&rot13(r"C:\x\y.exe"), &[0u8; 72], &folder).is_none());
+        // A store app's start names its package family.
+        let app =
+            parse_user_assist_app(&rot13("5319275A.WhatsAppDesktop_cv1g1gvanyjgm!App"), &data);
+        assert_eq!(
+            app.map(|(family, _)| family).as_deref(),
+            Some("5319275A.WhatsAppDesktop_cv1g1gvanyjgm")
+        );
+        assert!(parse_user_assist_app(&rot13(r"C:\x\y.exe"), &data).is_none());
         assert!(parse_user_assist(&rot13(r"C:\x\y.exe"), &data[..40], &folder).is_none());
     }
 

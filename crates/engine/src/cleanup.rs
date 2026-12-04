@@ -421,6 +421,18 @@ pub const WINDOWS: &[Category] = &[
     .group(Group::Apps)
     .risk(Risk::Moderate),
     Category::new(
+        "apps.updater_downloads",
+        "Update downloads of apps",
+        "Apps built with Electron (Termius, Obsidian, Canva…) keep, in a folder named after them with -updater, a copy of the last installer and the update waiting to be installed. Both are downloaded again when needed; files from the last day stay, in case an update is being installed.",
+        &[
+            "{local_app_data}/*-updater/installer.exe",
+            "{local_app_data}/*-updater/current.blockmap",
+            "{local_app_data}/*-updater/pending/*",
+        ],
+    )
+    .older_than_days(1)
+    .group(Group::Apps),
+    Category::new(
         "apps.update_packages",
         "Update packages of self-updating apps",
         "The full package Squirrel keeps after each update of an app (Discord, Slack, Postman…). It is downloaded again when an update needs it.",

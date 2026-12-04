@@ -343,3 +343,39 @@ fn only_extension_versions_the_editor_replaced_go() -> std::io::Result<()> {
     assert!(cursor.join("a.b-1.0.0/package.json").exists());
     Ok(())
 }
+
+#[test]
+fn only_the_downloads_of_an_app_s_updater_go() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let local = root.path().join("Local");
+    let places = Places::from_pairs([("local_app_data", local.clone())]);
+    let updater = local.join("termius-updater");
+    write_old(&updater.join("installer.exe"), 8000, 30)?;
+    write_old(&updater.join("current.blockmap"), 100, 30)?;
+    write_old(&updater.join("pending/Install Termius.exe"), 9000, 3)?;
+    write_old(&updater.join("pending/update-info.json"), 100, 3)?;
+    // Downloaded today: perhaps being installed right now.
+    write(&local.join("canva-updater/installer.exe"), 7000)?;
+    // The app itself, and a folder that is not an updater's.
+    write_old(&local.join("Programs/Termius/Termius.exe"), 5000, 30)?;
+    write_old(&local.join("Termius/installer.exe"), 5000, 30)?;
+
+    let ids = vec!["apps.updater_downloads".to_owned()];
+    cleanup::run_in(cleanup::WINDOWS, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    for gone in [
+        "installer.exe",
+        "current.blockmap",
+        "pending/Install Termius.exe",
+    ] {
+        assert!(!updater.join(gone).exists(), "{gone}");
+    }
+    for kept in [
+        local.join("canva-updater/installer.exe"),
+        local.join("Programs/Termius/Termius.exe"),
+        local.join("Termius/installer.exe"),
+    ] {
+        assert!(kept.exists(), "{}", kept.display());
+    }
+    Ok(())
+}

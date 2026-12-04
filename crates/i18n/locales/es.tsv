@@ -1318,3 +1318,5 @@ Every runtime installed is used by an app.	Todos los runtimes instalados los usa
 {n} runtimes no app uses take {size}.	{n} runtimes que ninguna app usa ocupan {size}.
 Remove {count} runtimes	Quitar {count} runtimes
 Remove unused runtimes	Quitar runtimes sin usar
+Update downloads of apps	Descargas de actualizaciones de apps
+Apps built with Electron (Termius, Obsidian, Canva…) keep, in a folder named after them with -updater, a copy of the last installer and the update waiting to be installed. Both are downloaded again when needed; files from the last day stay, in case an update is being installed.	Las apps hechas con Electron (Termius, Obsidian, Canva…) guardan, en una carpeta con su nombre y -updater, una copia del último instalador y la actualización pendiente de instalar. Ambas se vuelven a descargar cuando hace falta; los archivos del último día se quedan, por si se está instalando una actualización.

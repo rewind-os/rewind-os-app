@@ -1,8 +1,10 @@
 //! Hooks for checking the interface without a person at the screen. Only active when the
 //! environment asks for them:
 //!
-//! - `REWIND_OS_PAGE=<overview|analyzer|duplicates|cleanup|leftovers|buildfolders|virtualdisks|programs|startup|lighten|maintenance|disks|processes>`
+//! - `REWIND_OS_PAGE=<overview|analyzer|duplicates|cleanup|leftovers|buildfolders|virtualdisks|models|programs|games|startup|lighten|maintenance|disks|processes>`
 //!   opens that page first.
+//! - `REWIND_OS_SIZE=<width>x<height>` opens the window at that size (at least the smallest the
+//!   app allows), without restoring or keeping the size it was last closed with.
 //! - `REWIND_OS_THEME=<light|dark>` shows that theme instead of following the system.
 //! - `REWIND_OS_SCAN=<path>` starts a disk scan of `path` (a search on the duplicates and build
 //!   folders pages).
@@ -14,6 +16,17 @@
 //!   settled (or after 20 seconds) and closes the app.
 
 use std::path::PathBuf;
+
+/// The window size `REWIND_OS_SIZE` asks for (`760x520`), when it is a size.
+pub fn size() -> Option<[f32; 2]> {
+    parse_size(&std::env::var("REWIND_OS_SIZE").ok()?)
+}
+
+fn parse_size(text: &str) -> Option<[f32; 2]> {
+    let (w, h) = text.trim().split_once(['x', 'X'])?;
+    let (w, h): (f32, f32) = (w.trim().parse().ok()?, h.trim().parse().ok()?);
+    (w > 0.0 && h > 0.0).then_some([w, h])
+}
 use std::time::{Duration, Instant};
 
 pub struct Devtools {

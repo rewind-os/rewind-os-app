@@ -566,8 +566,16 @@ impl App {
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));
                 }
+                // Whole hints only: one that does not fit is left out, never cut in two
+                // (the help, `?`, comes first and lists the keys).
                 let mut spans = Vec::new();
+                let mut used = 0usize;
                 for (key, what) in hints {
+                    let width = key.chars().count() + what.chars().count() + 3;
+                    if used + width > usize::from(bottom.width) {
+                        break;
+                    }
+                    used += width;
                     spans.push(Span::styled(format!(" {key} "), style::size()));
                     spans.push(Span::styled(format!("{what} "), style::muted()));
                 }

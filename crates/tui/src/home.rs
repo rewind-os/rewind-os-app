@@ -227,6 +227,32 @@ impl State {
                     );
                 }
                 frame.render_widget(Paragraph::new(line).block(computer), system);
+                let space = |d: &rewind_os_engine::system::Drive| {
+                    trf(
+                        "{free} free of {total}",
+                        &[("free", &bytes(d.available)), ("total", &bytes(d.total))],
+                    )
+                };
+                // The free space whole; the drive's name and the trend share what is left.
+                let space_width = o
+                    .drives
+                    .iter()
+                    .map(|d| u16::try_from(space(d).chars().count()).unwrap_or(u16::MAX))
+                    .max()
+                    .unwrap_or(0);
+                let has_trend = o
+                    .drives
+                    .iter()
+                    .any(|d| o.trend(&d.mount).and_then(trend_text).is_some());
+                // What the other columns leave, shared two to three with the trend when a
+                // drive has one; a long mount point keeps its end.
+                let rest = usize::from(
+                    drives_area
+                        .width
+                        .saturating_sub(2 + 8 + 20 + 5 + 5)
+                        .saturating_sub(space_width),
+                );
+                let mount_room = if has_trend { rest * 2 / 5 } else { rest };
                 let rows = o.drives.iter().map(|d| {
                     let used = d.total.saturating_sub(d.available);
                     let share = if d.total == 0 {
@@ -240,14 +266,14 @@ impl State {
                         style::size()
                     };
                     Row::new(vec![
-                        Line::from(d.mount.display().to_string()),
+                        Line::from(crate::list::ellipsis_start(
+                            &d.mount.display().to_string(),
+                            mount_room,
+                        )),
                         Line::from(Span::styled(d.file_system.clone(), style::muted())),
                         Line::from(Span::styled(style::bar(share, 20), bar_style)),
                         Line::from(Span::styled(format!("{:>3.0} %", share * 100.0), bar_style)),
-                        Line::from(trf(
-                            "{free} free of {total}",
-                            &[("free", &bytes(d.available)), ("total", &bytes(d.total))],
-                        )),
+                        Line::from(space(d)),
                         o.trend(&d.mount)
                             .and_then(trend_text)
                             .map(|(text, soon)| {
@@ -262,12 +288,17 @@ impl State {
                 let table = Table::new(
                     rows,
                     [
-                        Constraint::Fill(2),
+                        Constraint::Length(u16::try_from(mount_room).unwrap_or(u16::MAX)),
                         Constraint::Length(8),
                         Constraint::Length(20),
                         Constraint::Length(5),
-                        Constraint::Fill(2),
-                        Constraint::Fill(3),
+                        Constraint::Length(space_width),
+                        // The trend only takes room when a drive has one.
+                        if has_trend {
+                            Constraint::Fill(3)
+                        } else {
+                            Constraint::Length(0)
+                        },
                     ],
                 )
                 .header(

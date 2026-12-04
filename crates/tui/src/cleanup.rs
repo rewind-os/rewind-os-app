@@ -270,7 +270,8 @@ impl State {
         let [summary, list, detail, done] = Layout::vertical([
             Constraint::Length(4),
             Constraint::Min(5),
-            Constraint::Length(4),
+            // The tags, when they are not in the list, and three lines of description.
+            Constraint::Length(5),
             Constraint::Length(if results.is_empty() {
                 0
             } else {
@@ -340,14 +341,7 @@ impl State {
         top_lines.extend(self.schedule_line(jobs));
         frame.render_widget(Paragraph::new(top_lines), summary);
 
-        let rows = self.reports.iter().flatten().map(|r| {
-            let mark = if !can_pick(r) {
-                "[-]"
-            } else if self.selected.contains(r.category.id) {
-                "[x]"
-            } else {
-                "[ ]"
-            };
+        let tags = |r: &CategoryReport| {
             let (risk, risk_style) = match r.category.risk {
                 Risk::Safe => (tr("Safe"), style::good()),
                 Risk::Moderate => (tr("Rebuilt later"), style::warn()),
@@ -361,36 +355,74 @@ impl State {
                 tags.push(Span::raw(" · "));
                 tags.push(Span::styled(tr("Not on this computer"), style::muted()));
             }
+            tags
+        };
+        let files = |r: &CategoryReport| trf("{n} files", &[("n", &count(r.files))]);
+        // The name as wide as the longest one, so categories can be told apart at 80 columns;
+        // the tags get a column only when it fits whole, otherwise they go with the
+        // description below (Spanish needs more room than English).
+        let width = |text: &str| u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
+        let all: Vec<&CategoryReport> = self.reports.iter().flatten().collect();
+        let inner = list.width.saturating_sub(2);
+        let files_width = all.iter().map(|r| width(&files(r))).max().unwrap_or(0);
+        let fixed = 3 + 10 + files_width + 4;
+        let name_width = all
+            .iter()
+            .map(|r| width(tr(r.category.name)))
+            .max()
+            .unwrap_or(0)
+            .min(inner.saturating_sub(fixed));
+        let tag_width = all
+            .iter()
+            .map(|r| tags(r).iter().map(|s| width(&s.content)).sum::<u16>())
+            .max()
+            .unwrap_or(0);
+        let tags_column = fixed + name_width + tag_width < inner;
+        let rows = all.iter().map(|r| {
+            let mark = if !can_pick(r) {
+                "[-]"
+            } else if self.selected.contains(r.category.id) {
+                "[x]"
+            } else {
+                "[ ]"
+            };
             let name_style = if can_pick(r) {
                 ratatui::style::Style::new()
             } else {
                 style::muted()
             };
-            Row::new(vec![
+            let mut cells = vec![
                 Line::from(mark),
                 Line::styled(tr(r.category.name), name_style),
                 Line::styled(format!("{:>10}", bytes(r.bytes)), style::size()),
-                Line::styled(trf("{n} files", &[("n", &count(r.files))]), style::muted()),
-                Line::from(tags),
-            ])
+                Line::styled(files(r), style::muted()),
+            ];
+            if tags_column {
+                cells.push(Line::from(tags(r)));
+            }
+            Row::new(cells)
         });
-        let table = Table::new(
-            rows,
-            [
-                Constraint::Length(3),
-                Constraint::Fill(1),
-                Constraint::Length(10),
-                Constraint::Length(18),
-                Constraint::Length(36),
-            ],
-        )
-        .row_highlight_style(style::selected())
-        .block(Block::bordered().title(Span::styled(tr("Junk cleanup"), style::heading())));
+        let mut widths = vec![
+            Constraint::Length(3),
+            Constraint::Length(name_width),
+            Constraint::Length(10),
+            Constraint::Length(files_width),
+        ];
+        if tags_column {
+            widths.push(Constraint::Fill(1));
+        }
+        let table = Table::new(rows, widths)
+            .row_highlight_style(style::selected())
+            .block(Block::bordered().title(Span::styled(tr("Junk cleanup"), style::heading())));
         let mut state = TableState::default().with_selected(Some(self.cursor));
         list::render(frame, table, list, &mut state, 0);
 
         if let Some(r) = self.reports.as_ref().and_then(|r| r.get(self.cursor)) {
-            let mut text = vec![Line::from(tr(r.category.description))];
+            let mut text = Vec::new();
+            if !tags_column {
+                text.push(Line::from(tags(r)));
+            }
+            text.push(Line::from(tr(r.category.description)));
             if let Some(note) = &r.note {
                 text.push(Line::styled(note.clone(), style::warn()));
             }

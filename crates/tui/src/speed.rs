@@ -353,11 +353,12 @@ fn figure_lines(report: &boot::Report, last: &boot::Boot) -> Vec<Line<'static>> 
                 style::muted(),
             ),
             Span::raw(duration_ms(desktop)),
-            Span::styled(
-                format!("  {}", tr("The rest happens while you can already work")),
-                style::muted(),
-            ),
         ]));
+        // On a line of its own: the box is as tall as its lines, so a wrapped one would be cut.
+        lines.push(Line::styled(
+            tr("The rest happens while you can already work"),
+            style::muted(),
+        ));
     }
     if report.boots.len() > 1 {
         let average =

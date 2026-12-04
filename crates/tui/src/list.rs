@@ -138,3 +138,41 @@ pub fn last_rows() -> Option<Rows> {
 pub fn forget_rows() {
     ROWS.with(|r| r.set(None));
 }
+
+/// `text` cut to `max` characters with an ellipsis, so a cut never looks complete.
+pub fn ellipsis(text: &str, max: usize) -> String {
+    if text.chars().count() <= max {
+        return text.to_owned();
+    }
+    let kept: String = text.chars().take(max.saturating_sub(1)).collect();
+    format!("{kept}…")
+}
+
+/// A path cut at its start to `max` characters, keeping its end (the folder's own name).
+pub fn ellipsis_start(text: &str, max: usize) -> String {
+    let count = text.chars().count();
+    if count <= max {
+        return text.to_owned();
+    }
+    let kept: String = text.chars().skip(count - max.saturating_sub(1)).collect();
+    format!("…{kept}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{ellipsis, ellipsis_start};
+
+    #[test]
+    fn a_cut_text_fits_and_shows_it_was_cut() {
+        let path = "/home/someone/.config/antigravity";
+        for max in [5, 12, 20] {
+            let end = ellipsis_start(path, max);
+            assert!(end.chars().count() <= max && end.starts_with('…') && end.ends_with("ity"));
+            let start = ellipsis("Inicio automático (todos los usuarios)", max);
+            assert!(start.chars().count() <= max && start.ends_with('…'));
+        }
+        // What fits is never changed.
+        assert_eq!(ellipsis_start("/mnt/c", 20), "/mnt/c");
+        assert_eq!(ellipsis("Steam", 20), "Steam");
+    }
+}

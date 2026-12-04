@@ -333,6 +333,19 @@ impl State {
                 list_area,
             );
         } else {
+            // As wide as the longest confidence word, in whichever language; the path gets the
+            // rest and, when longer, keeps its end (the folder's own name).
+            let word_width = [Confidence::High, Confidence::Medium, Confidence::Low]
+                .into_iter()
+                .map(|c| u16::try_from(confidence_word(c).0.chars().count()).unwrap_or(u16::MAX))
+                .max()
+                .unwrap_or(18);
+            let path_room = usize::from(
+                list_area
+                    .width
+                    .saturating_sub(2 + 3 + 10 + 12 + 4)
+                    .saturating_sub(word_width),
+            );
             let rows = shown.iter().map(|l| {
                 let mark = if self.selected.contains(&l.path) {
                     "[x]"
@@ -343,7 +356,10 @@ impl State {
                 Row::new(vec![
                     Line::from(mark),
                     Line::styled(format!("{:>10}", bytes(l.bytes)), style::size()),
-                    Line::from(l.path.display().to_string()),
+                    Line::from(list::ellipsis_start(
+                        &l.path.display().to_string(),
+                        path_room,
+                    )),
                     Line::styled(word, word_style),
                     Line::styled(
                         l.last_change.map(local_date).unwrap_or_default(),
@@ -357,7 +373,7 @@ impl State {
                     Constraint::Length(3),
                     Constraint::Length(10),
                     Constraint::Fill(1),
-                    Constraint::Length(18),
+                    Constraint::Length(word_width),
                     Constraint::Length(12),
                 ],
             )

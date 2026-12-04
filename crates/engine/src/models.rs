@@ -1,5 +1,6 @@
 //! AI models downloaded to this computer, on every system: Ollama's (a manifest per model,
-//! `<models>/manifests/<registry>/<namespace>/<name>/<tag>`, naming its layers in `blobs`) and
+//! `<models>/manifests-v2/<registry>/<namespace>/<name>/<tag>` since 2026, `manifests` before,
+//! naming its layers in `blobs`) and
 //! those in Hugging Face's download cache (`<hub>/models--<org>--<name>`).
 //!
 //! Neither records when a model was last used, so only when it was downloaded is shown.
@@ -99,9 +100,12 @@ pub fn ollama_name(rel: &Path) -> Option<String> {
     let [registry, namespace, name, tag] = parts.as_slice() else {
         return None;
     };
-    Some(match (registry.as_str(), namespace.as_str()) {
-        ("registry.ollama.ai", "library") => format!("{name}:{tag}"),
-        ("registry.ollama.ai", _) => format!("{namespace}/{name}:{tag}"),
+    // `manifests-v2` writes a host's `:` as `%3A`, and Ollama's own registry as `ollama.com`.
+    let registry = registry.replace("%3A", ":").replace("%3a", ":");
+    let own = registry == "registry.ollama.ai" || registry == "ollama.com";
+    Some(match (own, namespace.as_str()) {
+        (true, "library") => format!("{name}:{tag}"),
+        (true, _) => format!("{namespace}/{name}:{tag}"),
         _ => format!("{registry}/{namespace}/{name}:{tag}"),
     })
 }
@@ -111,11 +115,22 @@ type Layer = (String, u64);
 /// A manifest: its path, the model's name and its layers.
 type Manifest = (PathBuf, String, Vec<Layer>);
 
+/// Where Ollama keeps its manifests under its models folder: `manifests-v2` since 2026, and
+/// `manifests` before (still read; a model can be in both while it moves).
+pub const MANIFEST_FOLDERS: [&str; 2] = ["manifests-v2", "manifests"];
+
 /// Every Ollama manifest under `root`: its path, its name and its layers.
 fn ollama_manifests(root: &Path) -> Vec<Manifest> {
-    let manifests = root.join("manifests");
     let mut found = Vec::new();
-    let mut stack = vec![manifests.clone()];
+    for folder in MANIFEST_FOLDERS {
+        found.extend(manifests_in(&root.join(folder)));
+    }
+    found
+}
+
+fn manifests_in(manifests: &Path) -> Vec<Manifest> {
+    let mut found = Vec::new();
+    let mut stack = vec![manifests.to_path_buf()];
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
             let path = entry.path();
@@ -125,7 +140,7 @@ fn ollama_manifests(root: &Path) -> Vec<Manifest> {
             if meta.is_dir() {
                 stack.push(path);
             } else if meta.is_file()
-                && let Some(name) = path.strip_prefix(&manifests).ok().and_then(ollama_name)
+                && let Some(name) = path.strip_prefix(manifests).ok().and_then(ollama_name)
                 && let Ok(json) = std::fs::read_to_string(&path)
             {
                 found.push((path, name, manifest_layers(&json)));
@@ -160,7 +175,10 @@ fn ollama_bytes(root: &Path) -> u64 {
 
 fn ollama_models(root: &Path) -> Vec<Model> {
     let all = ollama_manifests(root);
+    let mut seen = HashSet::new();
     all.iter()
+        // A model in both folders is one model.
+        .filter(|(_, name, _)| seen.insert(name.clone()))
         .map(|(path, name, layers)| {
             let present: Vec<&Layer> = layers
                 .iter()
@@ -168,7 +186,7 @@ fn ollama_models(root: &Path) -> Vec<Model> {
                 .collect();
             let shared = |digest: &str| {
                 all.iter()
-                    .any(|(other, _, l)| other != path && l.iter().any(|(d, _)| d == digest))
+                    .any(|(_, other, l)| other != name && l.iter().any(|(d, _)| d == digest))
             };
             Model {
                 id: format!("ollama:{name}"),
@@ -262,13 +280,14 @@ pub fn remove(id: &str) -> Result<Removed> {
     Err(EngineError::NotFound(id.to_owned()))
 }
 
-/// Removes an Ollama model under `root`: its manifest, then each of its layers no other
-/// manifest names.
+/// Removes an Ollama model under `root`: its manifests (in either folder), then each of its
+/// layers no other model's manifest names.
 pub fn remove_ollama(root: &Path, name: &str) -> Result<Removed> {
     let all = ollama_manifests(root);
-    let Some((manifest, _, layers)) = all.iter().find(|(_, n, _)| n == name) else {
+    let mine: Vec<&Manifest> = all.iter().filter(|(_, n, _)| n == name).collect();
+    if mine.is_empty() {
         return Err(EngineError::NotFound(name.to_owned()));
-    };
+    }
     let mut done = Removed {
         name: name.to_owned(),
         ..Removed::default()
@@ -290,26 +309,34 @@ pub fn remove_ollama(root: &Path, name: &str) -> Result<Removed> {
             }
         }
     };
-    // The manifest first: if it cannot go, the model stays whole.
-    if !gone(manifest, 0, &mut done) {
-        return Ok(done);
-    }
-    // Its folders, once empty (the model's name, then its namespace), go too, as `ollama rm`
-    // does; `remove_dir` never removes a folder with anything in it.
-    let manifests = root.join("manifests");
-    for folder in manifest.ancestors().skip(1) {
-        if folder == manifests || !folder.starts_with(&manifests) {
-            break;
+    // The manifests first: if one cannot go, the model's layers stay.
+    for (manifest, _, _) in &mine {
+        if !gone(manifest, 0, &mut done) {
+            return Ok(done);
         }
-        if std::fs::remove_dir(folder).is_err() {
-            break;
+        // Its folders, once empty (the model's name, then its namespace), go too, as
+        // `ollama rm` does; `remove_dir` never removes a folder with anything in it.
+        let Some(base) = MANIFEST_FOLDERS
+            .iter()
+            .map(|f| root.join(f))
+            .find(|base| manifest.starts_with(base))
+        else {
+            continue;
+        };
+        for folder in manifest.ancestors().skip(1) {
+            if folder == base || std::fs::remove_dir(folder).is_err() {
+                break;
+            }
         }
     }
     let still_used: HashSet<&str> = all
         .iter()
-        .filter(|(path, _, _)| path != manifest)
+        .filter(|(_, n, _)| n != name)
         .flat_map(|(_, _, l)| l.iter().map(|(d, _)| d.as_str()))
         .collect();
+    let mut layers: Vec<&Layer> = mine.iter().flat_map(|(_, _, l)| l.iter()).collect();
+    layers.sort();
+    layers.dedup();
     for (digest, size) in layers {
         let file = blob(root, digest);
         if !still_used.contains(digest.as_str()) && file.is_file() {
@@ -449,6 +476,65 @@ mod tests {
         let library = root.join("manifests/registry.ollama.ai/library");
         assert!(!library.join("big").exists());
         assert!(library.join("small/1b").is_file());
+        Ok(())
+    }
+
+    #[test]
+    fn models_in_the_newer_manifest_folder_are_read_and_removed_too() -> std::io::Result<()> {
+        assert_eq!(
+            ollama_name(Path::new("ollama.com/library/qwen3/8b")).as_deref(),
+            Some("qwen3:8b")
+        );
+        assert_eq!(
+            ollama_name(Path::new("localhost%3A5000/team/model/v1")).as_deref(),
+            Some("localhost:5000/team/model:v1")
+        );
+        let dir = tempfile::tempdir()?;
+        let root = dir.path();
+        // Moving to the new folder: the same model in both, and one only in the new one.
+        let v2 = |name: &[&str], layers: &[(char, u64)]| -> std::io::Result<()> {
+            let path = name
+                .iter()
+                .fold(root.join("manifests-v2"), |p, part| p.join(part));
+            std::fs::create_dir_all(path.parent().unwrap_or(root))?;
+            std::fs::write(&path, manifest(layers))?;
+            std::fs::create_dir_all(root.join("blobs"))?;
+            for (c, size) in layers {
+                std::fs::write(
+                    blob(root, &digest(*c)),
+                    vec![0u8; usize::try_from(*size).unwrap_or(0)],
+                )?;
+            }
+            Ok(())
+        };
+        put(
+            root,
+            &["registry.ollama.ai", "library", "qwen3", "8b"],
+            &[('a', 700)],
+        )?;
+        v2(&["ollama.com", "library", "qwen3", "8b"], &[('a', 700)])?;
+        v2(&["ollama.com", "library", "gemma3", "4b"], &[('b', 300)])?;
+        let names: Vec<String> = ollama_models(root).into_iter().map(|m| m.name).collect();
+        assert_eq!(names.iter().filter(|n| *n == "qwen3:8b").count(), 1);
+        assert!(names.contains(&"gemma3:4b".to_owned()));
+        // Its layer is its own in both folders, so removing it gives it back.
+        let done = remove_ollama(root, "qwen3:8b").map_err(std::io::Error::other)?;
+        assert_eq!((done.bytes, done.failed.len()), (700, 0));
+        assert!(
+            !root
+                .join("manifests/registry.ollama.ai/library/qwen3")
+                .exists()
+        );
+        assert!(!root.join("manifests-v2/ollama.com/library/qwen3").exists());
+        assert!(
+            root.join("manifests-v2/ollama.com/library/gemma3/4b")
+                .is_file()
+        );
+        assert!(blob(root, &digest('b')).exists());
+        assert!(crate::safety::is_ollama_part(
+            root,
+            &root.join("manifests-v2/ollama.com/library/gemma3/4b")
+        ));
         Ok(())
     }
 

@@ -34,6 +34,8 @@ pub struct Devtools {
     requested: bool,
     started: Instant,
     quiet_since: Option<Instant>,
+    /// `REWIND_OS_SIZE`, until the window was given it.
+    size: Option<[f32; 2]>,
 }
 
 pub fn start_page() -> Option<String> {
@@ -76,11 +78,17 @@ impl Devtools {
             requested: false,
             started: Instant::now(),
             quiet_since: None,
+            size: size(),
         }
     }
 
     /// Call once per frame with whether any background job is still running.
     pub fn frame(&mut self, ctx: &egui::Context, busy: bool) {
+        // eframe restores the size the window was closed with whatever the window is opened
+        // with, so the size asked for is set once it is open.
+        if let Some([w, h]) = self.size.take() {
+            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::vec2(w, h)));
+        }
         let Some(path) = self.screenshot.clone() else {
             return;
         };

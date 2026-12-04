@@ -19,7 +19,8 @@ pub const APP_ID: &str = "io.github.rewind_os.rewind_os_app";
 /// Opens the main window and runs until it closes.
 pub fn run() -> eframe::Result {
     rewind_os_i18n::init(None);
-    // A check of the interface at a chosen size neither restores nor keeps the person's size.
+    // A check of the interface at a chosen size does not keep it as the person's size (it is
+    // set once the window is open: `devtools`).
     let checked_size = devtools::size();
     let options = eframe::NativeOptions {
         viewport: title_bar::window(

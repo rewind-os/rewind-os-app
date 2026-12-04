@@ -587,11 +587,12 @@ impl State {
         }
         let [list_area, about, out] = Layout::vertical([
             Constraint::Length(u16::try_from(actions.len()).unwrap_or(8).saturating_add(2)),
-            Constraint::Length(4),
+            // The tags, when they are not in the list, and three lines of description.
+            Constraint::Length(6),
             Constraint::Min(3),
         ])
         .areas(area);
-        let rows = actions.iter().map(|a| {
+        let tags = |a: &Action| {
             let mut tags = Vec::new();
             if a.question().is_some() {
                 tags.push(Span::styled(tr("Asks first"), style::warn()));
@@ -602,28 +603,54 @@ impl State {
                 }
                 tags.push(Span::styled(tr("Needs administrator"), style::warn()));
             }
-            Row::new(vec![
+            tags
+        };
+        // The group and the action as wide as their longest text. The tags get a column of
+        // their own only when it fits whole; otherwise they go with the description below,
+        // so nothing is cut (Spanish needs more room than English).
+        let width = |text: &str| u16::try_from(text.chars().count()).unwrap_or(u16::MAX);
+        let inner = list_area.width.saturating_sub(2);
+        let label = actions.iter().map(|a| width(a.label())).max().unwrap_or(0);
+        let group = actions
+            .iter()
+            .map(|a| width(a.group()))
+            .max()
+            .unwrap_or(0)
+            .min(inner.saturating_sub(label).saturating_sub(1));
+        let tag_width = actions
+            .iter()
+            .map(|a| tags(a).iter().map(|s| width(&s.content)).sum::<u16>())
+            .max()
+            .unwrap_or(0);
+        let tags_column = group + label + tag_width + 2 <= inner;
+        let rows = actions.iter().map(|a| {
+            let mut cells = vec![
                 Line::styled(a.group(), style::muted()),
                 Line::from(a.label()),
-                Line::from(tags),
-            ])
+            ];
+            if tags_column {
+                cells.push(Line::from(tags(a)));
+            }
+            Row::new(cells)
         });
-        let table = Table::new(
-            rows,
-            [
-                Constraint::Fill(2),
-                Constraint::Fill(3),
-                Constraint::Length(40),
-            ],
-        )
-        .row_highlight_style(style::selected())
-        .block(Block::bordered().title(Span::styled(tr("Maintenance"), style::heading())));
+        let mut widths = vec![Constraint::Length(group), Constraint::Length(label)];
+        if tags_column {
+            widths.push(Constraint::Fill(1));
+        }
+        let table = Table::new(rows, widths)
+            .row_highlight_style(style::selected())
+            .block(Block::bordered().title(Span::styled(tr("Maintenance"), style::heading())));
         let mut state = TableState::default().with_selected(Some(self.cursor));
         list::render(frame, table, list_area, &mut state, 0);
 
         if let Some(a) = actions.get(self.cursor) {
+            let mut text = Vec::new();
+            if !tags_column && !tags(a).is_empty() {
+                text.push(Line::from(tags(a)));
+            }
+            text.push(Line::from(a.about()));
             frame.render_widget(
-                Paragraph::new(a.about())
+                Paragraph::new(text)
                     .wrap(Wrap { trim: true })
                     .block(Block::bordered().title(Span::styled(a.group(), style::heading()))),
                 about,

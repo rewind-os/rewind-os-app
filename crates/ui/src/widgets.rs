@@ -20,22 +20,53 @@ pub fn page_header_with(ui: &mut Ui, title: &str, subtitle: &str, actions: impl 
     let t = theme::current(ui.ctx());
     // The band is painted under the header once its height is known.
     let band = ui.painter().add(egui::Shape::Noop);
-    let header = ui
-        .horizontal(|ui| {
-            ui.vertical(|ui| {
-                ui.label(
-                    RichText::new(title)
-                        .font(theme::semibold(18.0))
-                        .color(t.text),
-                );
-                if !subtitle.is_empty() {
-                    ui.label(RichText::new(subtitle).small().color(t.text_muted));
-                }
-            });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), actions);
+    // The actions' width from the last frame: the title and subtitle keep clear of them, and
+    // when too little room is left for the text the actions go on a row of their own below.
+    let id = ui.make_persistent_id("page_header_actions");
+    let actions_width: f32 = ui.ctx().data(|d| d.get_temp(id)).unwrap_or(0.0);
+    let room = ui.available_width();
+    let text = |ui: &mut Ui| {
+        ui.label(
+            RichText::new(title)
+                .font(theme::semibold(18.0))
+                .color(t.text),
+        );
+        if !subtitle.is_empty() {
+            ui.label(RichText::new(subtitle).small().color(t.text_muted));
+        }
+    };
+    let header = if room - actions_width < 320.0 {
+        ui.vertical(|ui| {
+            text(ui);
+            ui.add_space(6.0);
+            let row = ui.horizontal_wrapped(actions).response.rect;
+            // Only a row that did not wrap tells how wide the actions are.
+            if row.width() < room - 1.0 {
+                ui.ctx().data_mut(|d| d.insert_temp(id, row.width()));
+            }
         })
         .response
-        .rect;
+        .rect
+    } else {
+        ui.horizontal(|ui| {
+            ui.vertical(|ui| {
+                ui.set_max_width(room - actions_width - 16.0);
+                text(ui);
+            });
+            let width = ui
+                .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    actions(ui);
+                    ui.min_rect().width()
+                })
+                .inner;
+            if (width - actions_width).abs() > 0.5 {
+                ui.ctx().data_mut(|d| d.insert_temp(id, width));
+                ui.ctx().request_repaint();
+            }
+        })
+        .response
+        .rect
+    };
     let clip = ui.clip_rect();
     let rect = egui::Rect::from_min_max(
         egui::pos2(clip.left() + 1.0, clip.top()),

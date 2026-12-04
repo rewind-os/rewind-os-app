@@ -532,7 +532,7 @@ impl App {
                 self.update.version(ui);
             });
         });
-        egui::Panel::bottom("sidebar_footer")
+        let footer = egui::Panel::bottom("sidebar_footer")
             .frame(egui::Frame::NONE)
             .show_separator_line(false)
             .resizable(false)
@@ -562,9 +562,15 @@ impl App {
                     }
                 });
                 ui.add_space(6.0);
-            });
+            })
+            .response
+            .rect;
+        // The pages scroll above the footer (the update notice and the rights): in a short
+        // window none of them may end up under it, out of reach.
+        let room = (footer.top() - ui.cursor().top()).max(0.0);
         egui::ScrollArea::vertical()
             .auto_shrink([false; 2])
+            .max_height(room)
             .show(ui, |ui| self.navigation(ui));
     }
 

@@ -165,7 +165,7 @@ impl State {
         };
         self.summary(ui, &tree);
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.selectable_value(&mut self.view, View::Folders, tr("Folders"));
             ui.selectable_value(&mut self.view, View::LargestFiles, tr("Largest files"));
             ui.selectable_value(&mut self.view, View::OldFiles, tr("Old large files"));
@@ -195,7 +195,7 @@ impl State {
         if self.root.is_none() {
             self.root = drives.first().cloned();
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let selected = self
                 .root
                 .as_ref()

@@ -76,7 +76,7 @@ impl State {
         if refresh {
             self.job = Some(Job::start(&ctx, &shared.engine, Request::GamesList));
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.label(tr("Sort by"));
             ui.selectable_value(&mut self.sort, Sort::Size, tr("Size"));
             ui.selectable_value(&mut self.sort, Sort::Played, tr("Least recently played"));

@@ -188,7 +188,7 @@ impl State {
             .filter(|l| self.selected.contains(&l.path))
             .map(|l| l.bytes)
             .sum();
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             let label = if self.found.is_some() {
                 tr("Search again")
             } else {

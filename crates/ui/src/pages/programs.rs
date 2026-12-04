@@ -147,7 +147,7 @@ impl State {
             widgets::job_progress(ui, job, true);
             ui.add_space(t.gap * 0.5);
         }
-        ui.horizontal(|ui| {
+        ui.horizontal_wrapped(|ui| {
             ui.add(
                 egui::TextEdit::singleline(&mut self.search)
                     .hint_text(tr("Search by name or publisher"))

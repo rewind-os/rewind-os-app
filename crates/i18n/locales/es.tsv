@@ -1320,3 +1320,31 @@ Remove {count} runtimes	Quitar {count} runtimes
 Remove unused runtimes	Quitar runtimes sin usar
 Update downloads of apps	Descargas de actualizaciones de apps
 Apps built with Electron (Termius, Obsidian, Canva…) keep, in a folder named after them with -updater, a copy of the last installer and the update waiting to be installed. Both are downloaded again when needed; files from the last day stay, in case an update is being installed.	Las apps hechas con Electron (Termius, Obsidian, Canva…) guardan, en una carpeta con su nombre y -updater, una copia del último instalador y la actualización pendiente de instalar. Ambas se vuelven a descargar cuando hace falta; los archivos del último día se quedan, por si se está instalando una actualización.
+Privacy	Privacidad
+List the files cleaning one category would remove, largest first	Lista los archivos que borraría limpiar una categoría, de mayor a menor
+Move empty folders a disk scan found to the recycle bin, each only if it is still empty	Mueve a la papelera las carpetas vacías que encontró un análisis del disco, cada una solo si sigue vacía
+List old driver packages that a newer version replaced and no device uses, and the space they take	Lista los paquetes de drivers antiguos que una versión más nueva sustituyó y que ningún dispositivo usa, y el espacio que ocupan
+List devices with a driver problem, as Device Manager marks them	Lista los dispositivos con un problema de driver, como los marca el Administrador de dispositivos
+Open Device Manager	Abre el Administrador de dispositivos
+Remove old driver packages; the newest of each driver and every one a device uses stay	Quita los paquetes de drivers antiguos; se quedan el más nuevo de cada driver y todos los que usa algún dispositivo
+Whether the scheduled cleanup is on, how often, what it cleans and how its last runs went	Si la limpieza programada está activada, cada cuánto, qué limpia y cómo fueron sus últimas ejecuciones
+Turn the scheduled cleanup of the safe categories on (every week or every four weeks) or off	Activa (cada semana o cada cuatro semanas) o desactiva la limpieza programada de las categorías seguras
+Clean the categories the schedule cleans now, and keep the run in its record	Limpia ahora las categorías de la limpieza programada y guarda la ejecución en su registro
+How much charge each battery still holds against what it was made to hold, and its charge cycles	Cuánta carga guarda cada batería frente a la que guardaba nueva, y sus ciclos de carga
+List the installed kernels, which are old and the space they take	Lista los kernels instalados, cuáles son antiguos y el espacio que ocupan
+Remove old kernels with the package manager; the running one and the newest stay	Quita los kernels antiguos con el gestor de paquetes; se quedan el que está en uso y el más nuevo
+What Rewind OS did on this computer (cleanups, removals, changed settings) and the space it freed	Lo que hizo Rewind OS en este equipo (limpiezas, eliminaciones, ajustes cambiados) y el espacio que liberó
+Put back from the recycle bin what one action of the activity record moved there	Devuelve desde la papelera lo que una acción del registro de actividad movió allí
+The folders the person told Rewind OS to keep, which the leftovers search leaves out	Las carpetas que se le pidió a Rewind OS conservar, que la búsqueda de restos deja fuera
+Keep a folder the leftovers search offered: it is not offered again until shown again	Conserva una carpeta que ofreció la búsqueda de restos: no se vuelve a ofrecer hasta que se muestre de nuevo
+Show a kept folder in the leftovers search again	Vuelve a mostrar una carpeta conservada en la búsqueda de restos
+List Time Machine's local snapshots on the startup disk (they hold space macOS shows as System Data)	Lista las instantáneas locales de Time Machine en el disco de arranque (ocupan espacio que macOS muestra como Datos del sistema)
+Delete Time Machine's local snapshots on the startup disk; backups on the backup disk stay	Borra las instantáneas locales de Time Machine del disco de arranque; las copias del disco de copias se quedan
+Measure what the last Windows feature update left on the system drive (Windows.old and its working folders)	Mide lo que dejó la última actualización de características de Windows en la unidad del sistema (Windows.old y sus carpetas de trabajo)
+Open Windows' storage settings, where Temporary files removes the previous installation	Abre la configuración de almacenamiento de Windows, donde Archivos temporales quita la instalación anterior
+What Docker keeps (images, containers, volumes, build cache) and what can be made again	Lo que guarda Docker (imágenes, contenedores, volúmenes, caché de compilación) y lo que se puede volver a generar
+Remove Docker's build cache and images without a name; containers, volumes and tagged images stay	Quita la caché de compilación de Docker y las imágenes sin nombre; se quedan los contenedores, los volúmenes y las imágenes con etiqueta
+List the old revisions Snap keeps of each snap, and the space they take	Lista las revisiones antiguas que Snap guarda de cada snap, y el espacio que ocupan
+Remove old Snap revisions; the one each snap uses stays	Quita las revisiones antiguas de Snap; se queda la que usa cada snap
+List restore points and the other shadow copies of each drive, and the space they take	Lista los puntos de restauración y las demás instantáneas de cada unidad, y el espacio que ocupan
+Delete every restore point and shadow copy except the newest on each drive, as Disk Cleanup does	Borra todos los puntos de restauración e instantáneas salvo el más reciente de cada unidad, como hace el Liberador de espacio

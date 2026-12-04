@@ -294,6 +294,17 @@ pub fn remove_ollama(root: &Path, name: &str) -> Result<Removed> {
     if !gone(manifest, 0, &mut done) {
         return Ok(done);
     }
+    // Its folders, once empty (the model's name, then its namespace), go too, as `ollama rm`
+    // does; `remove_dir` never removes a folder with anything in it.
+    let manifests = root.join("manifests");
+    for folder in manifest.ancestors().skip(1) {
+        if folder == manifests || !folder.starts_with(&manifests) {
+            break;
+        }
+        if std::fs::remove_dir(folder).is_err() {
+            break;
+        }
+    }
     let still_used: HashSet<&str> = all
         .iter()
         .filter(|(path, _, _)| path != manifest)
@@ -434,6 +445,10 @@ mod tests {
             ["small:1b"]
         );
         assert!(remove_ollama(root, "big:7b").is_err());
+        // Its emptied folder went; the other model's and the shared ones stayed.
+        let library = root.join("manifests/registry.ollama.ai/library");
+        assert!(!library.join("big").exists());
+        assert!(library.join("small/1b").is_file());
         Ok(())
     }
 

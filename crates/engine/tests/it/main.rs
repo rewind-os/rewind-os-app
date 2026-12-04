@@ -16,6 +16,7 @@ mod recommend;
 mod restore;
 mod safety;
 mod scan;
+mod spanish;
 mod startup;
 mod tweaks;
 mod update;

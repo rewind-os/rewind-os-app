@@ -1348,3 +1348,5 @@ List the old revisions Snap keeps of each snap, and the space they take	Lista la
 Remove old Snap revisions; the one each snap uses stays	Quita las revisiones antiguas de Snap; se queda la que usa cada snap
 List restore points and the other shadow copies of each drive, and the space they take	Lista los puntos de restauración y las demás instantáneas de cada unidad, y el espacio que ocupan
 Delete every restore point and shadow copy except the newest on each drive, as Disk Cleanup does	Borra todos los puntos de restauración e instantáneas salvo el más reciente de cada unidad, como hace el Liberador de espacio
+This computer	Este equipo
+Worth doing	Merece la pena

@@ -244,7 +244,12 @@ impl State {
                     style::muted(),
                 ),
             };
-            frame.render_widget(Paragraph::new(text).block(Block::bordered()), body);
+            frame.render_widget(
+                Paragraph::new(text)
+                    .wrap(Wrap { trim: true })
+                    .block(Block::bordered()),
+                body,
+            );
             return;
         };
         let shown = self.shown();

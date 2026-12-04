@@ -8,7 +8,7 @@ use ratatui::Frame;
 use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, Paragraph, Row, Table, TableState};
+use ratatui::widgets::{Block, Paragraph, Row, Table, TableState, Wrap};
 use rewind_os_engine::format::{bytes, count, duration_ms, local_date};
 use rewind_os_engine::scan::{NodeId, ScanTree};
 use rewind_os_engine::{Request, Response};
@@ -231,7 +231,12 @@ impl State {
                     style::muted(),
                 ),
             };
-            frame.render_widget(Paragraph::new(text).block(Block::bordered()), body);
+            frame.render_widget(
+                Paragraph::new(text)
+                    .wrap(Wrap { trim: true })
+                    .block(Block::bordered()),
+                body,
+            );
             return;
         };
 

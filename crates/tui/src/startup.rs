@@ -187,20 +187,27 @@ impl State {
         let [list_area, detail] =
             Layout::horizontal([Constraint::Percentage(62), Constraint::Percentage(38)])
                 .areas(body);
+        // The name and where it is registered share what the state leaves, three to two; a
+        // cut one ends in an ellipsis (the details on the right show it whole).
+        let room = usize::from(list_area.width.saturating_sub(2 + 11 + 2));
+        let (name_room, source_room) = (room * 3 / 5, room - room * 3 / 5);
         let rows = shown.iter().map(|e| {
             let (word, word_style) = state(e);
             Row::new(vec![
                 Line::styled(word, word_style),
-                Line::from(e.name.clone()),
-                Line::styled(tr(e.source.label()), style::muted()),
+                Line::from(list::ellipsis(&e.name, name_room)),
+                Line::styled(
+                    list::ellipsis(tr(e.source.label()), source_room),
+                    style::muted(),
+                ),
             ])
         });
         let table = Table::new(
             rows,
             [
                 Constraint::Length(11),
-                Constraint::Fill(3),
-                Constraint::Fill(2),
+                Constraint::Length(u16::try_from(name_room).unwrap_or(u16::MAX)),
+                Constraint::Length(u16::try_from(source_room).unwrap_or(u16::MAX)),
             ],
         )
         .row_highlight_style(style::selected())

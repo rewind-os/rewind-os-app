@@ -763,7 +763,7 @@ pub fn is_ollama_digest(digest: &str) -> bool {
 }
 
 /// Whether `path` is a file Ollama keeps for a model under `root`: a manifest under
-/// `manifests`, or a layer in `blobs` named after its digest. Nothing else in or outside the
+/// `manifests-v2` or `manifests`, or a layer in `blobs` named after its digest. Nothing else in or outside the
 /// folder ever is.
 pub fn is_ollama_part(root: &Path, path: &Path) -> bool {
     if path.components().any(|c| matches!(c, Component::ParentDir)) {
@@ -773,8 +773,10 @@ pub fn is_ollama_part(root: &Path, path: &Path) -> bool {
         let name = rest.to_string_lossy();
         return rest.components().count() == 1 && is_ollama_digest(&name.replacen('-', ":", 1));
     }
-    path.strip_prefix(root.join("manifests"))
-        .is_ok_and(|rest| rest.components().count() == 4)
+    ["manifests-v2", "manifests"].iter().any(|folder| {
+        path.strip_prefix(root.join(folder))
+            .is_ok_and(|rest| rest.components().count() == 4)
+    })
 }
 
 /// Whether a Flatpak runtime reference (`org.gnome.Platform/x86_64/46`) may be offered for

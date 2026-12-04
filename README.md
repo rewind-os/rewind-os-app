@@ -47,14 +47,23 @@ large forgotten files and programs that start with the system for no reason.
   runs, what Linux uses inside. Compacting one (as administrator, after asking) trims it from
   inside, stops WSL and runs diskpart's `compact vdisk`; nothing inside is deleted.
 - **Junk cleanup**: temporary files, update downloads, crash reports, browser and app caches,
-  package manager caches, old installers in Downloads, the recycle bin. Each category says how
-  safe it is and whether it needs administrator rights.
+  package manager caches, old installers in Downloads, the recycle bin, and what programs leave
+  after updating: older versions kept by self-updating apps, editors' older extension versions,
+  apps' update downloads, graphics driver installers, Stremio's video cache. Each category says
+  how safe it is and whether it needs administrator rights, and shows its files before cleaning.
+- **AI models**: the models downloaded with Ollama or into Hugging Face's cache, what each takes
+  and what removing it gives back (files shared between models counted once), removed one at a
+  time after asking.
 - **Program leftovers**: folders in Program Files, ProgramData and AppData that no installed
   program, Store app, service, driver, running program, startup entry, tool on the PATH,
   Steam or Battle.net game or audio plugin (VST, CLAP, AAX) refers to. They go to the recycle
   bin. On Linux and macOS the same, with packages, AppImages, LV2 and Audio Units.
   Registry keys of removed programs are reported too, never removed.
-- **Installed programs** with their icons, search and their own uninstaller.
+- **Installed programs** with their icons, search and their own uninstaller, apps installed from
+  the Microsoft Store included, when each was last opened (where the system records it), and
+  what each really takes on the disk when measured.
+- **Games** installed with Steam, on every system: what each takes and when it was last played,
+  uninstalled through Steam.
 - **Startup programs** on and off, using the system's own records, including the scheduled tasks
   programs add for themselves and the services they install (Windows' own are never shown;
   services are set to start when needed, never disabled).
@@ -99,10 +108,12 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Disk health and optimization | ✓ (figures as administrator) | ✓ (udisks; TRIM with the password) | — |
 | Battery health | ✓ (battery report) | ✓ (`/sys/class/power_supply`) | ✓ (`ioreg`) |
 | Recommendations | ✓ | ✓ | ✓ |
-| Installed programs | ✓ | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
+| Installed programs | ✓ (and Store apps) | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
+| When each program was last opened | ✓ | ✓ (GNOME) | ✓ (Spotlight) |
+| Games (Steam), AI models (Ollama, Hugging Face) | ✓ | ✓ | ✓ |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |
 | Make Windows lighter | ✓ | — | — |
-| Maintenance | component store, hibernation, restore points, old driver packages, previous Windows installation, Docker | journal, old kernels (APT), old Snap revisions, Docker | Time Machine's local snapshots, Docker |
+| Maintenance | component store, hibernation, restore points, old driver packages, previous Windows installation, Docker | journal, old kernels (APT), old Snap revisions, unused Flatpak runtimes, Docker | Time Machine's local snapshots, Docker |
 
 A tool that is not available yet says so, in the app and in the CLI; it never pretends to work.
 

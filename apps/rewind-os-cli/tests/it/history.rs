@@ -134,5 +134,14 @@ fn an_action_that_partly_failed_ends_with_an_error() -> Result {
     let json = cli(home, &["--json", "trash", missing, "--yes"])?;
     assert!(!json.status.success());
     assert!(String::from_utf8(json.stdout)?.contains("\"error\""));
+    // A folder that is not a build folder is refused, and that is no success either.
+    let src = home.join("project/src");
+    std::fs::create_dir_all(&src)?;
+    let refused = cli(
+        home,
+        &["dev", "clean", src.to_str().ok_or("path")?, "--yes"],
+    )?;
+    assert!(!refused.status.success());
+    assert!(src.exists());
     Ok(())
 }

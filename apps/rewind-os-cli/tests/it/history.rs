@@ -121,3 +121,18 @@ fn what_went_to_the_recycle_bin_is_put_back_once_and_never_over_a_new_file() -> 
     );
     Ok(())
 }
+
+#[test]
+fn an_action_that_partly_failed_ends_with_an_error() -> Result {
+    let root = tempfile::tempdir()?;
+    let home = root.path();
+    let missing = home.join("not-here.txt");
+    let missing = missing.to_str().ok_or("path")?;
+    // Nothing to move: the item fails, and so does the command, for a script to see.
+    let out = cli(home, &["trash", missing, "--yes"])?;
+    assert!(!out.status.success());
+    let json = cli(home, &["--json", "trash", missing, "--yes"])?;
+    assert!(!json.status.success());
+    assert!(String::from_utf8(json.stdout)?.contains("\"error\""));
+    Ok(())
+}

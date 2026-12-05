@@ -16,7 +16,7 @@ Ids are `R<milestone>.<n>`. `- [ ]` is pending, `- [x]` is done.
 
 ## R1 — Next
 
-- [ ] R1.1 Verify every feature on a real Windows 11 machine (only cross-checked so far)
+- [ ] R1.1 Verify every feature on a real Windows 11. Done on one (0.58 to 0.60.8): every read-only tool; every page of the app in English and Spanish, dark and light, at full size and at the smallest window; every view of the terminal interface at 80×24; and, with the person's permission, reversible actions with the system checked after each (a Windows setting applied and undone, files to the recycle bin and put back from the history, duplicates, empty folders, build folders, a startup entry and a scheduled task off and on, kept leftovers, closing a program, a real junk cleanup, the update check off and on, a portable copy updating itself). Still to do: what needs an administrator session (cleanup categories and settings for administrators, restore points, driver packages, compacting virtual disks, the MSI update) and uninstalling
 - [x] R1.2 Duplicate files finder (size, then partial hash, then full hash)
 - [x] R1.3 Size on disk (compressed and sparse files) next to logical size
 - [x] R1.4 Count hard links once, so WinSxS shows its real size in the analyzer

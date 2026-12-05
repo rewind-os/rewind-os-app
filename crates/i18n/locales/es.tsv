@@ -1350,3 +1350,4 @@ List restore points and the other shadow copies of each drive, and the space the
 Delete every restore point and shadow copy except the newest on each drive, as Disk Cleanup does	Borra todos los puntos de restauración e instantáneas salvo el más reciente de cada unidad, como hace el Liberador de espacio
 This computer	Este equipo
 Worth doing	Merece la pena
+The scheduled cleanup was turned on while Rewind OS ran as administrator, so Windows lets only administrators change it. Restart Rewind OS as administrator to change it or turn it off; from then on it can be changed without.	La limpieza programada se activó mientras Rewind OS se ejecutaba como administrador, así que Windows solo deja cambiarla a los administradores. Reinicia Rewind OS como administrador para cambiarla o desactivarla; a partir de entonces se podrá cambiar sin serlo.

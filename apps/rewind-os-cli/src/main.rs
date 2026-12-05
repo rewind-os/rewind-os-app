@@ -1039,16 +1039,22 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
     }))
 }
 
-/// Whether an answer says some of what was asked failed: an item with an error (files moved to
-/// the recycle bin), or a list of what could not be done (`failed`), in the answer or in one run
-/// with administrator rights.
+/// Whether an answer says some of what was asked failed: an item with an error or refused by
+/// the safety checks, or a list of what could not be done (`failed`), in the answer or in one
+/// run with administrator rights.
 fn partly_failed(response: &Response) -> bool {
     fn failed(value: &serde_json::Value) -> bool {
         let data = &value["data"];
         if value["kind"] == "elevated" {
             return failed(data);
         }
-        let has_error = |item: &serde_json::Value| item.get("error").is_some_and(|e| !e.is_null());
+        // An item that failed (`error`) or that the safety checks refused (`refused`). Files a
+        // cleanup left because they were in use are counted, not failures.
+        let has_error = |item: &serde_json::Value| {
+            ["error", "refused"]
+                .iter()
+                .any(|key| item.get(key).is_some_and(|e| !e.is_null()))
+        };
         match data {
             serde_json::Value::Array(items) => items.iter().any(has_error),
             serde_json::Value::Object(fields) => fields

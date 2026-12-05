@@ -379,3 +379,32 @@ fn only_the_downloads_of_an_app_s_updater_go() -> std::io::Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn on_linux_only_the_pending_update_of_an_app_s_updater_goes() -> std::io::Result<()> {
+    let root = tempfile::tempdir()?;
+    let cache = root.path().join("cache");
+    let places = Places::from_pairs([("cache", cache.clone())]);
+    let updater = cache.join("joplin-updater");
+    write_old(&updater.join("pending/Joplin.AppImage"), 9000, 3)?;
+    write_old(&updater.join("pending/update-info.json"), 100, 3)?;
+    // Downloaded today: perhaps being installed right now.
+    write(&cache.join("obsidian-updater/pending/obsidian.deb"), 7000)?;
+    // What the updater keeps outside `pending`, and a cache that is not an updater's.
+    write_old(&updater.join("update-info.json"), 100, 30)?;
+    write_old(&cache.join("joplin/pending/notes.json"), 5000, 30)?;
+
+    let ids = vec!["apps.updater_downloads".to_owned()];
+    cleanup::run_in(cleanup::LINUX, &places, false, &ids, &Task::new())
+        .map_err(std::io::Error::other)?;
+    assert!(!updater.join("pending/Joplin.AppImage").exists());
+    assert!(!updater.join("pending/update-info.json").exists());
+    for kept in [
+        cache.join("obsidian-updater/pending/obsidian.deb"),
+        updater.join("update-info.json"),
+        cache.join("joplin/pending/notes.json"),
+    ] {
+        assert!(kept.exists(), "{}", kept.display());
+    }
+    Ok(())
+}

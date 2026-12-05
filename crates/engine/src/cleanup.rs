@@ -626,6 +626,14 @@ pub const LINUX: &[Category] = &[
     )
     .group(Group::Apps),
     Category::new(
+        "apps.updater_downloads",
+        "Update downloads of apps",
+        "Apps built with Electron (Termius, Obsidian, Joplin…) keep, in a folder named after them with -updater in your cache, the update waiting to be installed. It is downloaded again when needed; files from the last day stay, in case an update is being installed.",
+        &["{cache}/*-updater/pending/*"],
+    )
+    .older_than_days(1)
+    .group(Group::Apps),
+    Category::new(
         "developer.old_extensions",
         "Older versions of editor extensions",
         EXTENSIONS_NOTE,

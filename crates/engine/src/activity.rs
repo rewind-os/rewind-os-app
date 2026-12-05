@@ -62,7 +62,7 @@ pub fn label(tool: &str) -> &'static str {
         "schedule.run" => "Scheduled cleanup",
         "schedule.set" => "Changed the scheduled cleanup",
         "files.trash" => "Moved files to the recycle bin",
-        "files.trash_empty" => "Emptied the recycle bin",
+        "files.trash_empty" => "Moved empty folders to the recycle bin",
         "dev.clean" => "Removed build folders",
         "programs.uninstall" => "Uninstalled a program",
         "games.uninstall" => "Asked Steam to uninstall a game",

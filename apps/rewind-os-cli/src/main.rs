@@ -629,6 +629,9 @@ fn main() -> ExitCode {
                     );
                 }
                 ExitCode::from(130)
+            } else if partly_failed(&response) {
+                // What was printed says which items failed; a script sees it too.
+                ExitCode::FAILURE
             } else {
                 ExitCode::SUCCESS
             }
@@ -1034,6 +1037,28 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             serde_json::from_str(&request).map_err(|e| format!("{}: {e}", tr("Invalid request")))?
         }
     }))
+}
+
+/// Whether an answer says some of what was asked failed: an item with an error (files moved to
+/// the recycle bin), or a list of what could not be done (`failed`), in the answer or in one run
+/// with administrator rights.
+fn partly_failed(response: &Response) -> bool {
+    fn failed(value: &serde_json::Value) -> bool {
+        let data = &value["data"];
+        if value["kind"] == "elevated" {
+            return failed(data);
+        }
+        let has_error = |item: &serde_json::Value| item.get("error").is_some_and(|e| !e.is_null());
+        match data {
+            serde_json::Value::Array(items) => items.iter().any(has_error),
+            serde_json::Value::Object(fields) => fields
+                .get("failed")
+                .and_then(serde_json::Value::as_array)
+                .is_some_and(|f| !f.is_empty()),
+            _ => false,
+        }
+    }
+    serde_json::to_value(response).is_ok_and(|v| failed(&v))
 }
 
 /// The first Ctrl+C asks the running request to stop: a scan then reports what it found so

@@ -35,6 +35,7 @@ pub const NO_PROGRAM: &str =
     "Rewind OS could not find its own program next to this one, so it cannot be scheduled.";
 pub const NO_SYSTEMD: &str =
     "This system has no systemd for your user, so Rewind OS cannot schedule a cleanup.";
+pub const SET_AS_ADMIN: &str = "The scheduled cleanup was turned on while Rewind OS ran as administrator, so Windows lets only administrators change it. Restart Rewind OS as administrator to change it or turn it off; from then on it can be changed without.";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -129,13 +130,33 @@ fn ps_quote(text: &str) -> String {
 }
 
 /// The PowerShell that registers the Windows task: as the current user, only while signed in,
-/// on battery too, and late when the computer was off at the time.
-pub fn windows_script(program: &Path, args: &[String], frequency: Frequency) -> String {
+/// on battery too, and late when the computer was off at the time. Registered with
+/// administrator rights (`elevated`), Windows lets only administrators change the task, so the
+/// person is given full control of it too, and can change it later without them; that step
+/// never fails the registration.
+pub fn windows_script(
+    program: &Path,
+    args: &[String],
+    frequency: Frequency,
+    elevated: bool,
+) -> String {
+    let share = if elevated {
+        format!(
+            "; try {{ $u = [System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value; \
+             $svc = New-Object -ComObject Schedule.Service; $svc.Connect(); \
+             $task = $svc.GetFolder({folder}).GetTask({name}); \
+             $task.SetSecurityDescriptor(\"D:(A;;FA;;;BA)(A;;FA;;;SY)(A;;FA;;;$u)\", 0) }} catch {{ }}",
+            folder = ps_quote(TASK_PATH.trim_end_matches('\\')),
+            name = ps_quote(TASK_NAME),
+        )
+    } else {
+        String::new()
+    };
     format!(
         "$a = New-ScheduledTaskAction -Execute {program} -Argument {args}; \
          $t = New-ScheduledTaskTrigger -Weekly -WeeksInterval {weeks} -DaysOfWeek Sunday -At 12:00; \
          $s = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1); \
-         Register-ScheduledTask -TaskPath {path} -TaskName {name} -Action $a -Trigger $t -Settings $s -Description {about} -Force | Out-Null",
+         Register-ScheduledTask -TaskPath {path} -TaskName {name} -Action $a -Trigger $t -Settings $s -Description {about} -Force | Out-Null{share}",
         program = ps_quote(&program.to_string_lossy()),
         args = ps_quote(&args.join(" ")),
         weeks = frequency.weeks(),
@@ -331,18 +352,32 @@ pub fn set(frequency: Option<Frequency>) -> Result<()> {
     match (Os::current(), frequency) {
         (Os::Windows, Some(f)) => {
             let (program, args) = command()?;
-            let script = windows_script(&program, &args, f);
-            process::run_checked(
+            let elevated = rewind_os_platform::elevation::is_elevated();
+            let script = windows_script(&program, &args, f, elevated);
+            let done = process::run(
                 "powershell",
                 &["-NoProfile", "-NonInteractive", "-Command", &script],
             )?;
+            if !done.success() {
+                // Access denied: the task is an administrator's (`SET_AS_ADMIN`).
+                if !elevated && done.stderr.contains("0x80070005") {
+                    return Err(EngineError::Refused(SET_AS_ADMIN));
+                }
+                return Err(rewind_os_platform::PlatformError::Command {
+                    program: "Register-ScheduledTask".to_owned(),
+                    code: done.code,
+                    detail: done.stderr.lines().next().unwrap_or("").trim().to_owned(),
+                }
+                .into());
+            }
         }
         (Os::Windows, None) => {
             let name = format!("{TASK_PATH}{TASK_NAME}");
             let done = process::run("schtasks", &["/Delete", "/TN", &name, "/F"])?;
-            // Already gone is off too.
+            // Already gone is off too. A task of the person's that cannot be deleted is one
+            // registered as administrator.
             if !done.success() && current().is_some() {
-                return Err(EngineError::Refused(NO_PROGRAM));
+                return Err(EngineError::Refused(SET_AS_ADMIN));
             }
         }
         (Os::Linux, Some(f)) => {
@@ -467,10 +502,16 @@ mod tests {
                 parse_launch_agent(&launch_agent(program, &args, f)),
                 Some(f)
             );
-            let script = windows_script(program, &args, f);
+            let script = windows_script(program, &args, f, false);
             // A quote in the path is doubled inside PowerShell's single quotes.
             assert!(script.contains("'/opt/Rewind O''S/rewind-os-cli'"));
             assert!(script.contains(&format!("-WeeksInterval {}", f.weeks())));
+            // Registered as administrator, the person is given control of the task too, in a
+            // step that cannot fail the registration.
+            assert!(!script.contains("SetSecurityDescriptor"));
+            let as_admin = windows_script(program, &args, f, true);
+            assert!(as_admin.contains("try {") && as_admin.contains("SetSecurityDescriptor"));
+            assert!(as_admin.contains("GetFolder('\\Rewind OS')"));
         }
         assert_eq!(parse_launch_agent("<plist>someone else's</plist>"), None);
     }

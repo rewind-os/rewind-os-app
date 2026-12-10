@@ -425,3 +425,19 @@ fn chrome_s_ai_model_is_named_from_a_gigabyte_and_leads_to_the_setting() {
     assert!(advice(Some(200 * 1024 * 1024)).is_none());
     assert!(advice(Some(4 * GB)).is_some_and(|r| r.action == Action::Lighten));
 }
+
+#[test]
+fn compact_os_is_suggested_only_while_off_and_a_drive_is_tight() {
+    let advice = |free_gb, compact_os_off| {
+        rules(&Facts {
+            drives: vec![drive(256, free_gb)],
+            compact_os_off,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "compact_os")
+    };
+    assert!(advice(150, true).is_none());
+    assert!(advice(10, false).is_none());
+    assert!(advice(10, true).is_some_and(|r| r.action == Action::Maintenance));
+}

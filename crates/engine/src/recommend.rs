@@ -125,6 +125,8 @@ pub struct Facts {
     /// Folders of uninstalled programs nothing has changed in months: how many, and their size.
     pub leftovers: Option<(usize, u64)>,
     pub hibernation_file: Option<u64>,
+    /// Windows does not keep its own files compressed (Compact OS is off), on Windows.
+    pub compact_os_off: bool,
     /// Drives that need attention or are failing: their name and health.
     pub disks: Vec<(String, disks::Health)>,
     /// The power plan (or Windows' power mode when plugged in) saves energy at the cost of
@@ -446,6 +448,18 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    if facts.compact_os_off && system_drive_tight {
+        out.push(Recommendation {
+            id: "compact_os",
+            level: Level::Tip,
+            title: "Compact OS can free a few gigabytes",
+            detail: "Windows keeps its own files compressed, usually 2 GB or more, for a little processor time when they are read. It can be turned back off.",
+            args: Vec::new(),
+            saving: None,
+            action: Action::Maintenance,
+        });
+    }
+
     if let Some(bytes) = facts.hibernation_file
         && bytes >= 4 * GB
         && system_drive_tight
@@ -677,6 +691,10 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 crate::walk::measure(&model, &crate::walk::Filter::default(), &Task::new()).bytes
             })
         });
+        let compact_os_off = s.spawn(|| {
+            tool_available("compact_os.status")
+                && crate::compactos::status().is_ok_and(|status| !status.on)
+        });
         let tweaks_pending = s.spawn(|| {
             (Os::current() == Os::Windows).then(|| {
                 tweaks::list()
@@ -871,6 +889,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .iter()
                 .find(|f| f.kind == system::SystemFileKind::Hibernation)
                 .map(|f| f.bytes),
+            compact_os_off: compact_os_off.join().unwrap_or_default(),
             power_saving: power_saving.join().unwrap_or_default(),
             disks: disks.join().unwrap_or_default(),
             virtual_disks: virtual_disks.join().unwrap_or_default(),

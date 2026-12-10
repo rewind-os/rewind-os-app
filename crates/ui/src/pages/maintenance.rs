@@ -5,9 +5,9 @@ use crate::theme;
 use crate::widgets::{self, Choice, card, page_header};
 use egui::RichText;
 use rewind_os_engine::format::{bytes, count, local_date};
-use rewind_os_engine::restore;
 use rewind_os_engine::system::{Overview, SystemFileKind};
 use rewind_os_engine::{Request, Response};
+use rewind_os_engine::{compactos, restore};
 use rewind_os_i18n::{tr, trf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +15,8 @@ enum Action {
     ComponentCleanup,
     HibernationOff,
     HibernationOn,
+    CompactOsOn,
+    CompactOsOff,
     JournalVacuum,
     RestoreClean,
     DriversClean,
@@ -50,6 +52,9 @@ pub struct State {
     upgrade: Option<rewind_os_engine::upgrade::Report>,
     /// Time Machine's local snapshots, once checked (macOS).
     snapshots: Option<Vec<rewind_os_engine::snapshots::Snapshot>>,
+    /// Whether Compact OS is on, read when the page is first shown (Windows).
+    compact_os: Option<compactos::Status>,
+    compact_os_read: bool,
 }
 
 impl State {
@@ -107,6 +112,10 @@ impl State {
                 _ => {}
             },
             Some(Ok(Response::RestorePoints(report))) => self.restore = Some(report),
+            Some(Ok(Response::CompactOsChanged(done))) => {
+                shared.info(trf(done.message(), &[("size", &bytes(done.bytes))]));
+                self.compact_os = Some(compactos::Status { on: done.on });
+            }
             Some(Ok(Response::Drivers(report))) => self.drivers = Some(report),
             Some(Ok(Response::DriversRemoved(done))) => {
                 shared.info(trf(
@@ -362,6 +371,13 @@ impl State {
                     }
                 });
             });
+            if available("compact_os.status") {
+                ui.add_space(t.gap);
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.compact_os_card(ui, &ctx, shared, ready);
+                });
+            }
             }
             if let Some(job) = &self.job {
                 ui.add_space(t.gap);
@@ -465,6 +481,18 @@ impl State {
                     tr("Turn on"),
                     Request::Hibernation { enabled: true },
                 ),
+                Action::CompactOsOn => (
+                    tr("Turn Compact OS on?"),
+                    tr(compactos::TURN_ON_QUESTION),
+                    tr("Turn on"),
+                    Request::CompactOsSet { on: true },
+                ),
+                Action::CompactOsOff => (
+                    tr("Turn Compact OS off?"),
+                    tr(compactos::TURN_OFF_QUESTION),
+                    tr("Turn off"),
+                    Request::CompactOsSet { on: false },
+                ),
             };
             match widgets::confirm(&ctx, "confirm_maintenance", title, body, button) {
                 Choice::Open => {}
@@ -481,6 +509,50 @@ impl State {
 }
 
 impl State {
+    /// Compact OS: whether Windows keeps its own files compressed, and on or off.
+    fn compact_os_card(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        shared: &mut Shared,
+        ready: bool,
+    ) {
+        let t = theme::current(ctx);
+        if !std::mem::replace(&mut self.compact_os_read, true) {
+            // Quick: it reads the attributes of Windows' own programs.
+            match shared
+                .engine
+                .run(Request::CompactOsStatus, &rewind_os_engine::Task::new())
+            {
+                Ok(Response::CompactOs(status)) => self.compact_os = Some(status),
+                Ok(_) => {}
+                Err(err) => shared.error(widgets::error_text(&err)),
+            }
+        }
+        ui.label(
+            RichText::new(tr("Compact OS"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(compactos::ABOUT)).color(t.text_muted));
+        let on = self.compact_os.map(|s| s.on);
+        if let Some(status) = self.compact_os {
+            ui.add_space(4.0);
+            ui.label(RichText::new(tr(status.label())).family(crate::theme::bold()));
+        }
+        ui.horizontal(|ui| {
+            if widgets::primary_button(ui, tr("Turn on"), ready && on == Some(false)).clicked() {
+                self.confirm = Some(Action::CompactOsOn);
+            }
+            if ui
+                .add_enabled(ready && on == Some(true), egui::Button::new(tr("Turn off")))
+                .clicked()
+            {
+                self.confirm = Some(Action::CompactOsOff);
+            }
+        });
+    }
+
     /// Restore points: how many, what they take, and deleting all but the newest.
     fn restore_card(
         &mut self,

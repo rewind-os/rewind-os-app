@@ -1353,3 +1353,18 @@ Worth doing	Merece la pena
 The scheduled cleanup was turned on while Rewind OS ran as administrator, so Windows lets only administrators change it. Restart Rewind OS as administrator to change it or turn it off; from then on it can be changed without.	La limpieza programada se activó mientras Rewind OS se ejecutaba como administrador, así que Windows solo deja cambiarla a los administradores. Reinicia Rewind OS como administrador para cambiarla o desactivarla; a partir de entonces se podrá cambiar sin serlo.
 Moved empty folders to the recycle bin	Movió carpetas vacías a la papelera
 Apps built with Electron (Termius, Obsidian, Joplin…) keep, in a folder named after them with -updater in your cache, the update waiting to be installed. It is downloaded again when needed; files from the last day stay, in case an update is being installed.	Las apps hechas con Electron (Termius, Obsidian, Joplin…) guardan, en una carpeta de tu caché con su nombre y -updater, la actualización pendiente de instalar. Se vuelve a descargar cuando hace falta; los archivos del último día se quedan, por si se está instalando una actualización.
+Whether Windows keeps its own files compressed (Compact OS)	Si Windows guarda sus propios archivos comprimidos (Compact OS)
+Turn Compact OS on or off with Windows' own tool; both can be undone	Activa o desactiva Compact OS con la herramienta de Windows; ambas cosas se pueden deshacer
+Changed Compact OS	Cambió Compact OS
+Compact OS can free a few gigabytes	Compact OS puede liberar unos cuantos gigabytes
+Windows keeps its own files compressed, usually 2 GB or more, for a little processor time when they are read. It can be turned back off.	Windows guarda comprimidos sus propios archivos, normalmente 2 GB o más, a cambio de algo de procesador al leerlos. Se puede volver a desactivar.
+Windows keeps its own files compressed, which usually frees 2 GB or more on the system drive for a little processor time when they are read. Windows' own tool does it in 10 to 30 minutes, and it can be turned back off.	Windows guarda comprimidos sus propios archivos, lo que suele liberar 2 GB o más en la unidad del sistema a cambio de algo de procesador al leerlos. La herramienta de Windows lo hace en 10 a 30 minutos, y se puede volver a desactivar.
+Windows compresses its own files. It takes 10 to 30 minutes and the computer keeps working meanwhile. You can turn it back off here.	Windows comprime sus propios archivos. Tarda de 10 a 30 minutos y el equipo sigue funcionando mientras tanto. Puedes volver a desactivarlo aquí.
+Windows stores its own files uncompressed again, which takes back the space Compact OS freed. It takes 10 to 30 minutes.	Windows vuelve a guardar sus propios archivos sin comprimir, lo que ocupa de nuevo el espacio que Compact OS liberó. Tarda de 10 a 30 minutos.
+Compact OS is on	Compact OS está activado
+Compact OS is off	Compact OS está desactivado
+Compact OS is on; the system drive gained {size}.	Compact OS está activado; la unidad del sistema ganó {size}.
+Compact OS is off; Windows' files are stored uncompressed again.	Compact OS está desactivado; los archivos de Windows vuelven a estar sin comprimir.
+Compact OS	Compact OS
+Turn Compact OS on?	¿Activar Compact OS?
+Turn Compact OS off?	¿Desactivar Compact OS?

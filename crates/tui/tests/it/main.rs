@@ -881,12 +881,13 @@ fn an_update_is_installed_only_after_asking_and_only_where_the_copy_can_take_it(
 fn uninstalling_a_game_asks_first_and_names_the_one_under_the_cursor() {
     use rewind_os_engine::games::Game;
     let game = |id: u32, name: &str, bytes: u64, played: Option<i64>| Game {
-        app_id: id,
+        id: id.to_string(),
         name: name.to_owned(),
         folder: PathBuf::from("/games").join(name),
         bytes,
         last_played: played.and_then(|s| chrono::DateTime::from_timestamp(s, 0)),
-        store: "Steam",
+        store: rewind_os_engine::games::Store::Steam,
+        uninstaller: None,
     };
     let mut app = App::new(PathBuf::from("."));
     let mut keys = vec![KeyCode::Char(':')];
@@ -906,12 +907,12 @@ fn uninstalling_a_game_asks_first_and_names_the_one_under_the_cursor() {
     press(&mut app, &[KeyCode::Char('s')]);
     let names: Vec<&str> = app.games.shown().iter().map(|g| g.name.as_str()).collect();
     assert_eq!(names, ["Old", "Big", "Unknown"]);
-    // Saying no runs nothing; yes asks Steam about the game under the cursor.
+    // Saying no runs nothing; yes asks the launcher about the game under the cursor.
     assert!(press(&mut app, &[KeyCode::Char('u'), KeyCode::Char('n')]).is_empty());
     let effects = press(&mut app, &[KeyCode::Char('u'), KeyCode::Char('y')]);
     assert!(matches!(
         runs(&effects, Purpose::GameUninstall),
-        Some(Request::GameUninstall { app_id: 2 })
+        Some(Request::GameUninstall { id }) if id == "2"
     ));
 }
 

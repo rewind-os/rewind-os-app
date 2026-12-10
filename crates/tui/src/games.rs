@@ -1,5 +1,5 @@
-//! Games installed with Steam: what each takes and when it was last played. Uninstalling asks
-//! first, then leaves it to Steam, which opens, asks again and removes the game.
+//! Installed games of each launcher: what each takes and when it was last played. Uninstalling
+//! asks first, then leaves it to the game's launcher, which asks again and removes the game.
 
 use crate::app::Effect;
 use crate::dialog;
@@ -61,11 +61,11 @@ impl State {
         if let Some(game) = &self.asking {
             return match dialog::answer(key) {
                 Some(true) => {
-                    let app_id = game.app_id;
+                    let id = game.id.clone();
                     self.asking = None;
                     vec![Effect::Run(
                         Purpose::GameUninstall,
-                        Request::GameUninstall { app_id },
+                        Request::GameUninstall { id },
                     )]
                 }
                 Some(false) => {
@@ -121,8 +121,8 @@ impl State {
     }
 
     pub fn hints(&self) -> Vec<(&'static str, &'static str)> {
-        if self.asking.is_some() {
-            return vec![("y", tr("Continue in Steam")), ("n", tr("Cancel"))];
+        if let Some(game) = &self.asking {
+            return vec![("y", tr(game.store.proceed())), ("n", tr("Cancel"))];
         }
         vec![
             ("↑↓", tr("Move")),
@@ -181,14 +181,18 @@ impl State {
         let shown = self.shown();
         if shown.is_empty() {
             frame.render_widget(
-                Paragraph::new(tr("No games installed with Steam were found."))
-                    .block(Block::bordered()),
+                Paragraph::new(trf(
+                    "No games installed with {stores} were found.",
+                    &[("stores", &rewind_os_engine::games::store_names())],
+                ))
+                .block(Block::bordered()),
                 table_area,
             );
         } else {
             let rows = shown.iter().map(|g| {
                 Row::new(vec![
                     Line::from(g.name.clone()),
+                    Line::styled(g.store.name(), style::muted()),
                     Line::styled(format!("{:>10}", bytes(g.bytes)), style::size()),
                     Line::styled(
                         g.last_played.map(local_date).unwrap_or_default(),
@@ -200,6 +204,7 @@ impl State {
                 rows,
                 [
                     Constraint::Fill(3),
+                    Constraint::Length(10),
                     Constraint::Length(10),
                     Constraint::Length(12),
                 ],
@@ -216,10 +221,10 @@ impl State {
                 area,
                 &trf("Uninstall {name}?", &[("name", &game.name)]),
                 vec![Line::from(trf(
-                    "Steam opens and asks you to confirm. It removes the game ({size}); your saves in Steam Cloud stay, and Steam installs it again whenever you want.",
-                    &[("size", &bytes(game.bytes))],
+                    game.store.consequence(),
+                    &[("size", &bytes(game.bytes)), ("store", game.store.name())],
                 ))],
-                tr("Continue in Steam"),
+                tr(game.store.proceed()),
             );
         }
     }

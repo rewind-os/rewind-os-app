@@ -161,7 +161,7 @@ What Rewind OS did, and what it keeps, in plain sight.
   - [x] conda environments (never base nor the active one), Android system images (never one an emulator uses, removed with sdkmanager) and Xcode simulators whose runtime is gone (`xcrun simctl delete`)
   - [ ] .NET SDKs (.NET has no uninstall command of its own)
 - [x] R8.5 iPhone and iPad backups (Apple Devices, iTunes, Finder) on Windows and macOS: each with its device, iOS version, date and size from its `Info.plist`, the newest of each device marked, moved to the recycle bin after asking (a stronger warning for the newest); on macOS, backups that cannot be read without Full Disk Access are reported
-- [ ] R8.6 Games from other launchers (Epic, GOG, EA app, Battle.net): what each takes, when it was last played and uninstalling through the launcher
+- [x] R8.6 Games from other launchers next to Steam's: Epic Games (its `.item` manifests, Windows and macOS), GOG, the EA app and Battle.net (the uninstall entries each writes for its games, Windows; Battle.net's last play from its `Battle.net.config`). What each takes and when it was last played where the launcher records it; uninstalling through the launcher: the uninstaller GOG, the EA app or Battle.net registered for the game, or the Epic Games Launcher's library, which has no link that uninstalls one
 - [ ] R8.7 Virtual machines (VirtualBox, VMware, Hyper-V, Android emulators): what each disk takes and when it was last used
 - [ ] R8.8 A system notification when a drive runs low on space, checked by the scheduled task
 - [ ] R8.9 Similar photos (bursts, edited copies) next to exact duplicates

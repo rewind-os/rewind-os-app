@@ -622,7 +622,7 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
             id: "unplayed_games",
             level: Level::Tip,
             title: "{n} games you have not played in a year take {size}",
-            detail: "Steam uninstalls them and installs them again whenever you want to play.",
+            detail: "Their launcher uninstalls them and installs them again whenever you want to play.",
             args: vec![("n", n.to_string()), ("size", size(bytes))],
             saving: Some(bytes),
             action: Action::Games,

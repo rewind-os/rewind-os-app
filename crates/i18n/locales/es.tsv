@@ -1243,23 +1243,29 @@ Measures what each program's folder takes on the disk. Installers often report n
 Size on disk	Tamaño en disco
 Measured where a program has its own folder	Medido donde un programa tiene su propia carpeta
 Measuring each program's folder	Midiendo la carpeta de cada programa
-List the games installed with Steam: what each takes and when it was last played	Lista los juegos instalados con Steam: lo que ocupa cada uno y cuándo se jugó por última vez
-Ask Steam to uninstall a game (Steam asks to confirm and removes it)	Pide a Steam que desinstale un juego (Steam pide confirmación y lo elimina)
-Asked Steam to uninstall a game	Se pidió a Steam desinstalar un juego
+List the installed games of each launcher (Steam; Epic Games on Windows and macOS; GOG, EA app and Battle.net on Windows): what each takes and when it was last played	Lista los juegos instalados de cada lanzador (Steam; Epic Games en Windows y macOS; GOG, EA app y Battle.net en Windows): lo que ocupa cada uno y cuándo se jugó por última vez
+Leave a game to the launcher that installed it to uninstall (the launcher asks to confirm and removes it)	Deja que el lanzador que instaló un juego lo desinstale (el lanzador pide confirmación y lo elimina)
+Asked a game's launcher to uninstall it	Se pidió al lanzador de un juego que lo desinstale
 Steam asks you to confirm uninstalling the game.	Steam te pide que confirmes la desinstalación del juego.
 {n} games you have not played in a year take {size}	{n} juegos a los que no has jugado en un año ocupan {size}
-Steam uninstalls them and installs them again whenever you want to play.	Steam los desinstala y los vuelve a instalar cuando quieras jugar.
+Their launcher uninstalls them and installs them again whenever you want to play.	Su lanzador los desinstala y los vuelve a instalar cuando quieras jugar.
 Games	Juegos
 What each game takes and when you last played it	Lo que ocupa cada juego y cuándo jugaste por última vez
-Games installed with Steam. Steam uninstalls a game and installs it again whenever you want to play.	Juegos instalados con Steam. Steam desinstala un juego y lo vuelve a instalar cuando quieras jugar.
+Games installed with {stores}. Each launcher uninstalls its games and installs them again whenever you want to play.	Juegos instalados con {stores}. Cada lanzador desinstala sus juegos y los vuelve a instalar cuando quieras jugar.
 Least recently played	Jugado hace más tiempo
-No games installed with Steam were found.	No se encontraron juegos instalados con Steam.
+No games installed with {stores} were found.	No se encontraron juegos instalados con {stores}.
 Last played {date}	Jugado por última vez el {date}
 No record of when it was played	Sin registro de cuándo se jugó
 Uninstall {name}?	¿Desinstalar {name}?
 Steam opens and asks you to confirm. It removes the game ({size}); your saves in Steam Cloud stay, and Steam installs it again whenever you want.	Steam se abre y te pide que confirmes. Elimina el juego ({size}); tus partidas en Steam Cloud se conservan y Steam lo vuelve a instalar cuando quieras.
 Continue in Steam	Continuar en Steam
-Installed with Steam	Instalados con Steam
+The Epic Games Launcher opens at your library: choose Uninstall in the game's menu there. It removes the game ({size}), and the launcher installs it again whenever you want.	El Epic Games Launcher se abre en tu biblioteca: elige Desinstalar en el menú del juego. Elimina el juego ({size}) y el lanzador lo vuelve a instalar cuando quieras.
+The uninstaller {store} registered for the game starts and asks you to confirm. It removes the game ({size}), and {store} installs it again whenever you want.	Se inicia el desinstalador que {store} registró para el juego y te pide que confirmes. Elimina el juego ({size}) y {store} lo vuelve a instalar cuando quieras.
+Open the Epic Games Launcher	Abrir el Epic Games Launcher
+Start the uninstaller	Iniciar el desinstalador
+The Epic Games Launcher opened at your library: choose Uninstall in the game's menu.	El Epic Games Launcher se abrió en tu biblioteca: elige Desinstalar en el menú del juego.
+The game's uninstaller was started.	Se inició el desinstalador del juego.
+Installed games of each launcher: what each takes and when it was last played.	Juegos instalados de cada lanzador: lo que ocupa cada uno y cuándo se jugó por última vez.
 Not played in a year	Sin jugar en un año
 {n} games	{n} juegos
 This app keeps a virtual disk in its data (a WSL Linux distribution does), and uninstalling it would delete the disk with everything inside. Rewind OS does not uninstall it; if you want to, export what you need first and use wsl --unregister.	Esta app guarda un disco virtual entre sus datos (como una distribución Linux de WSL), y desinstalarla borraría el disco con todo lo que contiene. Rewind OS no la desinstala; si quieres hacerlo, exporta primero lo que necesites y usa wsl --unregister.

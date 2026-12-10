@@ -139,7 +139,17 @@ pub fn open_web(url: &str) -> Result<()> {
 /// Asks Steam to uninstall the game `app_id` (`steam://uninstall/<id>`): Steam shows its own
 /// confirmation and removes the game. Steam has to be installed.
 pub fn steam_uninstall(app_id: u32) -> Result<()> {
-    let url = format!("steam://uninstall/{app_id}");
+    open_launcher_link(&format!("steam://uninstall/{app_id}"))
+}
+
+/// Opens the Epic Games Launcher on the games library, where a game is uninstalled from its
+/// menu (the launcher has no link that uninstalls one). The launcher has to be installed.
+pub fn epic_library() -> Result<()> {
+    open_launcher_link("com.epicgames.launcher://store/library")
+}
+
+/// Hands a game launcher's own link to the system, which opens the launcher.
+fn open_launcher_link(url: &str) -> Result<()> {
     #[cfg(windows)]
     {
         spawned(

@@ -43,10 +43,13 @@ pub enum Action {
     CompactOsStatus,
     CompactOsOn,
     CompactOsOff,
+    ReservedStorageStatus,
+    ReservedStorageOff,
+    ReservedStorageOn,
 }
 
 impl Action {
-    const ALL: [Action; 25] = [
+    const ALL: [Action; 28] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
@@ -72,6 +75,9 @@ impl Action {
         Action::CompactOsStatus,
         Action::CompactOsOn,
         Action::CompactOsOff,
+        Action::ReservedStorageStatus,
+        Action::ReservedStorageOff,
+        Action::ReservedStorageOn,
     ];
 
     pub fn request(self) -> Request {
@@ -109,6 +115,9 @@ impl Action {
             Action::CompactOsStatus => Request::CompactOsStatus,
             Action::CompactOsOn => Request::CompactOsSet { on: true },
             Action::CompactOsOff => Request::CompactOsSet { on: false },
+            Action::ReservedStorageStatus => Request::ReservedStorageStatus,
+            Action::ReservedStorageOff => Request::ReservedStorageSet { on: false },
+            Action::ReservedStorageOn => Request::ReservedStorageSet { on: true },
         }
     }
 
@@ -129,6 +138,9 @@ impl Action {
             Action::CompactOsStatus | Action::CompactOsOn | Action::CompactOsOff => {
                 tr("Compact OS")
             }
+            Action::ReservedStorageStatus
+            | Action::ReservedStorageOff
+            | Action::ReservedStorageOn => tr("Reserved storage"),
         }
     }
 
@@ -159,6 +171,9 @@ impl Action {
             Action::CompactOsStatus => tr("Check"),
             Action::CompactOsOn => tr("Turn on"),
             Action::CompactOsOff => tr("Turn off"),
+            Action::ReservedStorageStatus => tr("Check"),
+            Action::ReservedStorageOff => tr("Turn off"),
+            Action::ReservedStorageOn => tr("Turn on"),
         }
     }
 
@@ -200,6 +215,9 @@ impl Action {
             Action::CompactOsStatus | Action::CompactOsOn | Action::CompactOsOff => {
                 tr(rewind_os_engine::compactos::ABOUT)
             }
+            Action::ReservedStorageStatus
+            | Action::ReservedStorageOff
+            | Action::ReservedStorageOn => tr(rewind_os_engine::reservedstorage::ABOUT),
         }
     }
 
@@ -234,6 +252,16 @@ impl Action {
                 tr("Turn Compact OS off?"),
                 tr(rewind_os_engine::compactos::TURN_OFF_QUESTION),
                 tr("Turn off"),
+            ),
+            Action::ReservedStorageOff => (
+                tr("Turn reserved storage off?"),
+                tr(rewind_os_engine::reservedstorage::TURN_OFF_QUESTION),
+                tr("Turn off"),
+            ),
+            Action::ReservedStorageOn => (
+                tr("Turn reserved storage on?"),
+                tr(rewind_os_engine::reservedstorage::TURN_ON_QUESTION),
+                tr("Turn on"),
             ),
             Action::JournalVacuum => (
                 tr("Delete old journal entries?"),
@@ -300,7 +328,8 @@ impl Action {
             | Action::ComponentStore
             | Action::RestoreList
             | Action::DriversList
-            | Action::CompactOsStatus => return None,
+            | Action::CompactOsStatus
+            | Action::ReservedStorageStatus => return None,
         })
     }
 
@@ -416,6 +445,14 @@ impl State {
             Ok(Response::RestorePoints(report)) => (restore_lines(&report), false),
             Ok(Response::CompactOs(status)) => (vec![tr(status.label()).to_owned()], false),
             Ok(Response::CompactOsChanged(done)) => (
+                vec![trf(done.message(), &[("size", &bytes(done.bytes))])],
+                false,
+            ),
+            Ok(Response::ReservedStorage(status)) => (
+                vec![trf(status.label(), &[("size", &bytes(status.bytes))])],
+                false,
+            ),
+            Ok(Response::ReservedStorageChanged(done)) => (
                 vec![trf(done.message(), &[("size", &bytes(done.bytes))])],
                 false,
             ),

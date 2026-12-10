@@ -535,6 +535,13 @@ enum Maintenance {
         #[arg(long)]
         yes: bool,
     },
+    /// Whether Windows sets space aside for its updates (reserved storage), or turn it off or on.
+    ReservedStorage {
+        #[arg(value_parser = ["status", "on", "off"])]
+        state: String,
+        #[arg(long)]
+        yes: bool,
+    },
     /// How much space the system journal takes (Linux).
     Journal,
     /// Delete system journal entries older than two weeks (Linux, as administrator).
@@ -572,6 +579,7 @@ const MAINTENANCE_ONLY_SOME: &[(&str, &str)] = &[
     ("cleanup", "maintenance.component_cleanup"),
     ("hibernation", "maintenance.hibernation"),
     ("compact-os", "compact_os.status"),
+    ("reserved-storage", "reserved_storage.status"),
     ("journal", "maintenance.journal_usage"),
     ("journal-clean", "maintenance.journal_vacuum"),
 ];
@@ -1063,6 +1071,14 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             } else {
                 confirm(yes)?;
                 Request::CompactOsSet { on: state == "on" }
+            }
+        }
+        Command::Maintenance(Maintenance::ReservedStorage { state, yes }) => {
+            if state == "status" {
+                Request::ReservedStorageStatus
+            } else {
+                confirm(yes)?;
+                Request::ReservedStorageSet { on: state == "on" }
             }
         }
         Command::Maintenance(Maintenance::Journal) => Request::JournalUsage,
@@ -2673,6 +2689,13 @@ fn print_human(response: &Response, top: usize) {
             println!("{}", tr(rewind_os_engine::compactos::ABOUT));
         }
         Response::CompactOsChanged(done) => {
+            println!("{}", trf(done.message(), &[("size", &bytes(done.bytes))]))
+        }
+        Response::ReservedStorage(status) => {
+            println!("{}", trf(status.label(), &[("size", &bytes(status.bytes))]));
+            println!("{}", tr(rewind_os_engine::reservedstorage::ABOUT));
+        }
+        Response::ReservedStorageChanged(done) => {
             println!("{}", trf(done.message(), &[("size", &bytes(done.bytes))]))
         }
         Response::Recommendations(list) => {

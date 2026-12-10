@@ -91,7 +91,7 @@ large forgotten files and programs that start with the system for no reason.
   closed list of documented settings, each of which can be undone, and optional removal of
   preinstalled Store apps (News, Tips, Clipchamp…) for your account; the Store can install
   them again.
-- **Maintenance**: the system's own tools (component store, hibernation, Compact OS and old restore
+- **Maintenance**: the system's own tools (component store, hibernation, Compact OS, reserved storage and old restore
   points on Windows, the journal on Linux).
 
 Nothing is deleted without asking. Files a program has open are skipped and reported. The app
@@ -117,7 +117,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |
 | OneDrive files made online-only | ✓ | — | — |
 | Make Windows lighter | ✓ | — | — |
-| Maintenance | component store, hibernation, Compact OS, restore points, old driver packages, previous Windows installation, Docker | journal, old kernels (APT), old Snap revisions, unused Flatpak runtimes, Docker | Time Machine's local snapshots, Docker |
+| Maintenance | component store, hibernation, Compact OS, reserved storage, restore points, old driver packages, previous Windows installation, Docker | journal, old kernels (APT), old Snap revisions, unused Flatpak runtimes, Docker | Time Machine's local snapshots, Docker |
 
 A tool that is not available yet says so, in the app and in the CLI; it never pretends to work.
 

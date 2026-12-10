@@ -150,3 +150,16 @@ What Rewind OS did, and what it keeps, in plain sight.
 - [x] R7.11 AI models downloaded with Ollama or into Hugging Face's cache, on every system: what each takes and what removing it gives back (layers shared between Ollama models counted once), removed one at a time after asking ("AI models" in the app, `:models` in the terminal interface, `models` in the CLI)
 - [x] R7.12 Windows: update downloads of apps built with Electron (the last installer and the pending update in `<app>-updater`; 2.7 GB on the test machine), as a cleanup category; files from the last day stay
 - [x] R7.13 Linux: update downloads of apps built with Electron (the pending update in `~/.cache/<app>-updater`), as the same cleanup category as on Windows; files from the last day stay. On macOS the app caches already include them
+
+## R8 — More room, less effort
+
+- [ ] R8.1 Windows: OneDrive files not opened in a long time made online-only (Files On-Demand), never one the person keeps on this device; they stay in the cloud and come back when opened
+- [ ] R8.2 Windows: Compact OS (Windows' own `compact /CompactOS`), what it would save and on and off, both reversible
+- [ ] R8.3 Windows: reserved storage (the space Windows keeps for its updates), shown and turned off or on with DISM
+- [ ] R8.4 Older versions of developer tools (.NET SDKs, Node versions of nvm, rustup toolchains, conda and pyenv environments, Android system images, unavailable Xcode simulators), each removed with the tool's own command
+- [ ] R8.5 iPhone and iPad backups (Apple Devices, iTunes, Finder): each with its device, date and size, older ones removed after asking
+- [ ] R8.6 Games from other launchers (Epic, GOG, EA app, Battle.net): what each takes, when it was last played and uninstalling through the launcher
+- [ ] R8.7 Virtual machines (VirtualBox, VMware, Hyper-V, Android emulators): what each disk takes and when it was last used
+- [ ] R8.8 A system notification when a drive runs low on space, checked by the scheduled task
+- [ ] R8.9 Similar photos (bursts, edited copies) next to exact duplicates
+- [ ] R8.10 A report of a scan or of the activity record, exported as HTML or CSV

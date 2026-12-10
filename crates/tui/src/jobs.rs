@@ -32,6 +32,8 @@ pub enum Purpose {
     OneDriveFree,
     Devtools,
     DevtoolRemove,
+    Backups,
+    BackupsRemove,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

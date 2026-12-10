@@ -3,6 +3,7 @@
 //! with `rewind-os-cli tui`.
 
 pub mod app;
+pub mod backups;
 pub mod build_folders;
 pub mod cleanup;
 pub mod devtools;

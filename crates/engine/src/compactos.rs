@@ -66,7 +66,7 @@ pub fn status() -> Result<Status> {
 }
 
 /// Free space on the drive Windows is on.
-fn free_space() -> Option<u64> {
+pub(crate) fn free_space() -> Option<u64> {
     let windows = Known::Windows.path()?;
     let root = windows.ancestors().last().map(Path::to_path_buf)?;
     let disks = sysinfo::Disks::new_with_refreshed_list().ok()?;

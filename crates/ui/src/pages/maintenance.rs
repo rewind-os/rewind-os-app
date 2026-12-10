@@ -7,7 +7,7 @@ use egui::RichText;
 use rewind_os_engine::format::{bytes, count, local_date};
 use rewind_os_engine::system::{Overview, SystemFileKind};
 use rewind_os_engine::{Request, Response};
-use rewind_os_engine::{compactos, restore};
+use rewind_os_engine::{compactos, reservedstorage, restore};
 use rewind_os_i18n::{tr, trf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,6 +17,8 @@ enum Action {
     HibernationOn,
     CompactOsOn,
     CompactOsOff,
+    ReservedStorageOn,
+    ReservedStorageOff,
     JournalVacuum,
     RestoreClean,
     DriversClean,
@@ -55,6 +57,8 @@ pub struct State {
     /// Whether Compact OS is on, read when the page is first shown (Windows).
     compact_os: Option<compactos::Status>,
     compact_os_read: bool,
+    reserved_storage: Option<reservedstorage::Status>,
+    reserved_storage_read: bool,
 }
 
 impl State {
@@ -115,6 +119,11 @@ impl State {
             Some(Ok(Response::CompactOsChanged(done))) => {
                 shared.info(trf(done.message(), &[("size", &bytes(done.bytes))]));
                 self.compact_os = Some(compactos::Status { on: done.on });
+            }
+            Some(Ok(Response::ReservedStorageChanged(done))) => {
+                shared.info(trf(done.message(), &[("size", &bytes(done.bytes))]));
+                // Read again: the size it sets aside comes from Windows.
+                self.reserved_storage_read = false;
             }
             Some(Ok(Response::Drivers(report))) => self.drivers = Some(report),
             Some(Ok(Response::DriversRemoved(done))) => {
@@ -378,6 +387,13 @@ impl State {
                     self.compact_os_card(ui, &ctx, shared, ready);
                 });
             }
+            if available("reserved_storage.status") {
+                ui.add_space(t.gap);
+                card(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    self.reserved_storage_card(ui, &ctx, shared, ready);
+                });
+            }
             }
             if let Some(job) = &self.job {
                 ui.add_space(t.gap);
@@ -493,6 +509,18 @@ impl State {
                     tr("Turn off"),
                     Request::CompactOsSet { on: false },
                 ),
+                Action::ReservedStorageOff => (
+                    tr("Turn reserved storage off?"),
+                    tr(reservedstorage::TURN_OFF_QUESTION),
+                    tr("Turn off"),
+                    Request::ReservedStorageSet { on: false },
+                ),
+                Action::ReservedStorageOn => (
+                    tr("Turn reserved storage on?"),
+                    tr(reservedstorage::TURN_ON_QUESTION),
+                    tr("Turn on"),
+                    Request::ReservedStorageSet { on: true },
+                ),
             };
             match widgets::confirm(&ctx, "confirm_maintenance", title, body, button) {
                 Choice::Open => {}
@@ -549,6 +577,53 @@ impl State {
                 .clicked()
             {
                 self.confirm = Some(Action::CompactOsOff);
+            }
+        });
+    }
+
+    /// Reserved storage: what Windows sets aside for its updates, and off or on.
+    fn reserved_storage_card(
+        &mut self,
+        ui: &mut egui::Ui,
+        ctx: &egui::Context,
+        shared: &mut Shared,
+        ready: bool,
+    ) {
+        let t = theme::current(ctx);
+        if !std::mem::replace(&mut self.reserved_storage_read, true) {
+            // Quick: a registry read, or DISM's short answer for an administrator.
+            match shared.engine.run(
+                Request::ReservedStorageStatus,
+                &rewind_os_engine::Task::new(),
+            ) {
+                Ok(Response::ReservedStorage(status)) => self.reserved_storage = Some(status),
+                Ok(_) => {}
+                Err(err) => shared.error(widgets::error_text(&err)),
+            }
+        }
+        ui.label(
+            RichText::new(tr("Reserved storage"))
+                .strong()
+                .family(crate::theme::bold()),
+        );
+        ui.label(RichText::new(tr(reservedstorage::ABOUT)).color(t.text_muted));
+        let on = self.reserved_storage.map(|s| s.on);
+        if let Some(status) = self.reserved_storage {
+            ui.add_space(4.0);
+            ui.label(
+                RichText::new(trf(status.label(), &[("size", &bytes(status.bytes))]))
+                    .family(crate::theme::bold()),
+            );
+        }
+        ui.horizontal(|ui| {
+            if widgets::primary_button(ui, tr("Turn off"), ready && on == Some(true)).clicked() {
+                self.confirm = Some(Action::ReservedStorageOff);
+            }
+            if ui
+                .add_enabled(ready && on == Some(false), egui::Button::new(tr("Turn on")))
+                .clicked()
+            {
+                self.confirm = Some(Action::ReservedStorageOn);
             }
         });
     }

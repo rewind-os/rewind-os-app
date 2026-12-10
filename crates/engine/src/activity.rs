@@ -83,6 +83,7 @@ pub fn label(tool: &str) -> &'static str {
         "maintenance.component_cleanup" => "Cleaned the component store",
         "maintenance.hibernation" => "Changed hibernation",
         "compact_os.set" => "Changed Compact OS",
+        "reserved_storage.set" => "Changed reserved storage",
         "onedrive.free" => "Made OneDrive files online-only",
         "maintenance.journal_vacuum" => "Trimmed the system journal",
         "update.install" => "Installed an update",
@@ -113,9 +114,16 @@ pub fn freed(answer: &Value) -> Option<u64> {
         "elevated" => freed(data),
         "cleanup_done" | "build_folders_cleaned" => sum(data, false),
         "trashed" => sum(data, true),
-        "scheduled_run" | "drivers_removed" | "kernels_removed" | "snaps_removed"
-        | "docker_cleaned" | "model_removed" | "flatpak_removed" | "compact_os_changed"
-        | "onedrive_freed" => field(data, "bytes"),
+        "scheduled_run"
+        | "drivers_removed"
+        | "kernels_removed"
+        | "snaps_removed"
+        | "docker_cleaned"
+        | "model_removed"
+        | "flatpak_removed"
+        | "compact_os_changed"
+        | "onedrive_freed"
+        | "reserved_storage_changed" => field(data, "bytes"),
         "compacted" | "restore_cleaned" => {
             Some(field(data, "before")?.saturating_sub(field(data, "after")?))
         }

@@ -155,7 +155,7 @@ What Rewind OS did, and what it keeps, in plain sight.
 
 - [x] R8.1 Windows: OneDrive files not opened or changed in six months made online-only (Files On-Demand) with Windows' own `attrib +U -P`, never one the person keeps on this device; they stay in the cloud and come back when opened ("OneDrive" in the app, `:onedrive` in the terminal interface, `onedrive` in the CLI; Home names them from 1 GB)
 - [x] R8.2 Windows: Compact OS (Windows' own `compact /CompactOS`) on and off from Maintenance, both reversible: its state read from Windows' own programs (what `compact` says is in the system's language), what the system drive gained once on, and Home suggests it while a drive is tight (`maintenance compact-os` in the CLI)
-- [ ] R8.3 Windows: reserved storage (the space Windows keeps for its updates), shown and turned off or on with DISM
+- [x] R8.3 Windows: reserved storage (the space Windows keeps for its updates) on and off from Maintenance with DISM (`/English`, so its answer is read in any language), both reversible: its state from DISM for an administrator and otherwise from the mark Windows keeps in the registry, its size from Windows' own reserve sizes; suggested on Home while the system drive is tight
 - [ ] R8.4 Older versions of developer tools (.NET SDKs, Node versions of nvm, rustup toolchains, conda and pyenv environments, Android system images, unavailable Xcode simulators), each removed with the tool's own command
 - [ ] R8.5 iPhone and iPad backups (Apple Devices, iTunes, Finder): each with its device, date and size, older ones removed after asking
 - [ ] R8.6 Games from other launchers (Epic, GOG, EA app, Battle.net): what each takes, when it was last played and uninstalling through the launcher

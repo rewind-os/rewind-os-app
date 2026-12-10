@@ -1400,3 +1400,20 @@ Chosen	Elegidos
 … and {n} more	… y {n} más
 {n} files not used in six months take {size} on this computer.	{n} archivos sin usar en seis meses ocupan {size} en este equipo.
 Kept on this device: {size}	Guardado en este dispositivo: {size}
+Whether Windows sets space aside for its updates (reserved storage), and how much	Si Windows reserva espacio para sus actualizaciones (almacenamiento reservado), y cuánto
+Turn reserved storage off or back on with Windows' own tool (DISM)	Desactiva o vuelve a activar el almacenamiento reservado con la herramienta de Windows (DISM)
+Changed reserved storage	Cambió el almacenamiento reservado
+Windows sets {size} aside for its updates	Windows reserva {size} para sus actualizaciones
+Reserved storage can be turned off in Maintenance; updates then use the drive's free space. It can be turned back on.	El almacenamiento reservado se puede desactivar en Mantenimiento; las actualizaciones usan entonces el espacio libre de la unidad. Se puede volver a activar.
+Windows sets aside about 7 GB of the system drive so its updates always have room. Turned off, that space is yours, and updates use the free space instead: keep a few gigabytes free. It can be turned back on.	Windows reserva unos 7 GB de la unidad del sistema para que sus actualizaciones siempre tengan sitio. Si lo desactivas, ese espacio es tuyo y las actualizaciones usan el espacio libre: deja unos cuantos gigabytes libres. Se puede volver a activar.
+Windows stops setting space aside for its updates, which then need enough free space on the system drive. Windows does not allow it while an update is being installed. You can turn it back on here.	Windows deja de reservar espacio para sus actualizaciones, que necesitarán entonces suficiente espacio libre en la unidad del sistema. Windows no lo permite mientras se instala una actualización. Puedes volver a activarlo aquí.
+Windows sets aside about 7 GB of the system drive again for its updates.	Windows vuelve a reservar unos 7 GB de la unidad del sistema para sus actualizaciones.
+Reserved storage is off	El almacenamiento reservado está desactivado
+Reserved storage is on ({size})	El almacenamiento reservado está activado ({size})
+Reserved storage is on	El almacenamiento reservado está activado
+Reserved storage is on; Windows sets space aside for its updates again.	El almacenamiento reservado está activado; Windows vuelve a reservar espacio para sus actualizaciones.
+Reserved storage is off; the system drive gained {size}.	El almacenamiento reservado está desactivado; la unidad del sistema ganó {size}.
+Reserved storage is off; Windows gives the space back as its updates no longer need it.	El almacenamiento reservado está desactivado; Windows devuelve el espacio a medida que sus actualizaciones dejan de necesitarlo.
+Reserved storage	Almacenamiento reservado
+Turn reserved storage off?	¿Desactivar el almacenamiento reservado?
+Turn reserved storage on?	¿Activar el almacenamiento reservado?

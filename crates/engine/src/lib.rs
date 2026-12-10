@@ -33,6 +33,7 @@ pub mod processes;
 pub mod programs;
 pub mod projects;
 pub mod recommend;
+pub mod reservedstorage;
 pub mod restore;
 pub mod safety;
 pub mod scan;
@@ -548,6 +549,18 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(WINDOWS),
     ToolSpec::new(
+        "reserved_storage.status",
+        "Whether Windows sets space aside for its updates (reserved storage), and how much",
+    )
+    .only(WINDOWS),
+    ToolSpec::new(
+        "reserved_storage.set",
+        "Turn reserved storage off or back on with Windows' own tool (DISM)",
+    )
+    .admin(AdminNeed::Yes)
+    .changes()
+    .only(WINDOWS),
+    ToolSpec::new(
         "tweaks.list",
         "List settings that make Windows lighter, and whether they are on",
     )
@@ -803,6 +816,10 @@ pub enum Request {
     CompactOsStatus,
     #[serde(rename = "compact_os.set")]
     CompactOsSet { on: bool },
+    #[serde(rename = "reserved_storage.status")]
+    ReservedStorageStatus,
+    #[serde(rename = "reserved_storage.set")]
+    ReservedStorageSet { on: bool },
     #[serde(rename = "maintenance.journal_usage")]
     JournalUsage,
     #[serde(rename = "maintenance.journal_vacuum")]
@@ -842,6 +859,8 @@ pub enum Response {
     OnedriveFreed(onedrive::Freed),
     CompactOs(compactos::Status),
     CompactOsChanged(compactos::Changed),
+    ReservedStorage(reservedstorage::Status),
+    ReservedStorageChanged(reservedstorage::Changed),
     Snapshots(Vec<snapshots::Snapshot>),
     SnapshotsDeleted(snapshots::Deleted),
     Kept(Vec<kept::Kept>),
@@ -1085,6 +1104,12 @@ impl Engine {
             }
             Request::CompactOsStatus => compactos::status().map(Response::CompactOs),
             Request::CompactOsSet { on } => compactos::set(on).map(Response::CompactOsChanged),
+            Request::ReservedStorageStatus => {
+                reservedstorage::status().map(Response::ReservedStorage)
+            }
+            Request::ReservedStorageSet { on } => {
+                reservedstorage::set(on).map(Response::ReservedStorageChanged)
+            }
             Request::UpgradeSettings => {
                 upgrade::open_settings()?;
                 Ok(Response::Done("Opened the storage settings"))
@@ -1190,6 +1215,8 @@ impl Request {
             Request::OneDriveFree { .. } => "onedrive.free",
             Request::CompactOsStatus => "compact_os.status",
             Request::CompactOsSet { .. } => "compact_os.set",
+            Request::ReservedStorageStatus => "reserved_storage.status",
+            Request::ReservedStorageSet { .. } => "reserved_storage.set",
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",
             Request::DockerClean => "docker.clean",

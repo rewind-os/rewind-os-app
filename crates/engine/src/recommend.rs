@@ -129,6 +129,8 @@ pub struct Facts {
     pub hibernation_file: Option<u64>,
     /// Windows does not keep its own files compressed (Compact OS is off), on Windows.
     pub compact_os_off: bool,
+    /// What reserved storage sets aside, while it is on.
+    pub reserved_storage: Option<u64>,
     /// Drives that need attention or are failing: their name and health.
     pub disks: Vec<(String, disks::Health)>,
     /// The power plan (or Windows' power mode when plugged in) saves energy at the cost of
@@ -464,6 +466,20 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    if let Some(bytes) = facts.reserved_storage
+        && system_drive_tight
+    {
+        out.push(Recommendation {
+            id: "reserved_storage",
+            level: Level::Tip,
+            title: "Windows sets {size} aside for its updates",
+            detail: "Reserved storage can be turned off in Maintenance; updates then use the drive's free space. It can be turned back on.",
+            args: vec![("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::Maintenance,
+        });
+    }
+
     if let Some(bytes) = facts.hibernation_file
         && bytes >= 4 * GB
         && system_drive_tight
@@ -714,6 +730,15 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             tool_available("compact_os.status")
                 && crate::compactos::status().is_ok_and(|status| !status.on)
         });
+        let reserved_storage = s.spawn(|| {
+            if !tool_available("reserved_storage.status") {
+                return None;
+            }
+            crate::reservedstorage::status()
+                .ok()
+                .filter(|status| status.on && status.bytes > 0)
+                .map(|status| status.bytes)
+        });
         let tweaks_pending = s.spawn(|| {
             (Os::current() == Os::Windows).then(|| {
                 tweaks::list()
@@ -916,6 +941,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .find(|f| f.kind == system::SystemFileKind::Hibernation)
                 .map(|f| f.bytes),
             compact_os_off: compact_os_off.join().unwrap_or_default(),
+            reserved_storage: reserved_storage.join().unwrap_or_default(),
             power_saving: power_saving.join().unwrap_or_default(),
             disks: disks.join().unwrap_or_default(),
             virtual_disks: virtual_disks.join().unwrap_or_default(),

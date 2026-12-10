@@ -156,6 +156,7 @@ impl Page {
                 "maintenance.analyze_component_store",
                 "maintenance.hibernation",
                 "compact_os.status",
+                "reserved_storage.status",
                 "maintenance.journal_usage",
                 "restore.list",
                 "drivers.list",

@@ -443,6 +443,22 @@ fn compact_os_is_suggested_only_while_off_and_a_drive_is_tight() {
 }
 
 #[test]
+fn reserved_storage_is_suggested_only_while_on_and_a_drive_is_tight() {
+    let advice = |free_gb, reserved_storage| {
+        rules(&Facts {
+            drives: vec![drive(256, free_gb)],
+            reserved_storage,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "reserved_storage")
+    };
+    assert!(advice(150, Some(7 * GB)).is_none());
+    assert!(advice(10, None).is_none());
+    assert!(advice(10, Some(7 * GB)).is_some_and(|r| r.action == Action::Maintenance));
+}
+
+#[test]
 fn unused_onedrive_files_are_named_from_a_gigabyte_and_lead_to_their_page() {
     let advice = |onedrive_unused| {
         rules(&Facts {

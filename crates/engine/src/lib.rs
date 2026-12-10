@@ -7,6 +7,7 @@ pub mod apps;
 pub mod battery;
 pub mod boot;
 pub mod cleanup;
+pub mod compactos;
 pub mod disks;
 pub mod docker;
 pub mod drivers;
@@ -523,6 +524,18 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(WINDOWS),
     ToolSpec::new(
+        "compact_os.status",
+        "Whether Windows keeps its own files compressed (Compact OS)",
+    )
+    .only(WINDOWS),
+    ToolSpec::new(
+        "compact_os.set",
+        "Turn Compact OS on or off with Windows' own tool; both can be undone",
+    )
+    .admin(AdminNeed::Yes)
+    .changes()
+    .only(WINDOWS),
+    ToolSpec::new(
         "tweaks.list",
         "List settings that make Windows lighter, and whether they are on",
     )
@@ -766,6 +779,10 @@ pub enum Request {
     RestoreClean,
     #[serde(rename = "maintenance.hibernation")]
     Hibernation { enabled: bool },
+    #[serde(rename = "compact_os.status")]
+    CompactOsStatus,
+    #[serde(rename = "compact_os.set")]
+    CompactOsSet { on: bool },
     #[serde(rename = "maintenance.journal_usage")]
     JournalUsage,
     #[serde(rename = "maintenance.journal_vacuum")]
@@ -801,6 +818,8 @@ pub enum Response {
     Activity(activity::Report),
     Undone(activity::Undone),
     Upgrade(upgrade::Report),
+    CompactOs(compactos::Status),
+    CompactOsChanged(compactos::Changed),
     Snapshots(Vec<snapshots::Snapshot>),
     SnapshotsDeleted(snapshots::Deleted),
     Kept(Vec<kept::Kept>),
@@ -1038,6 +1057,8 @@ impl Engine {
             Request::SnapshotsList => snapshots::list().map(Response::Snapshots),
             Request::SnapshotsClean => snapshots::delete(task).map(Response::SnapshotsDeleted),
             Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
+            Request::CompactOsStatus => compactos::status().map(Response::CompactOs),
+            Request::CompactOsSet { on } => compactos::set(on).map(Response::CompactOsChanged),
             Request::UpgradeSettings => {
                 upgrade::open_settings()?;
                 Ok(Response::Done("Opened the storage settings"))
@@ -1139,6 +1160,8 @@ impl Request {
             Request::SnapshotsList => "snapshots.list",
             Request::SnapshotsClean => "snapshots.clean",
             Request::UpgradeReport => "upgrade.report",
+            Request::CompactOsStatus => "compact_os.status",
+            Request::CompactOsSet { .. } => "compact_os.set",
             Request::UpgradeSettings => "upgrade.settings",
             Request::DockerReport => "docker.report",
             Request::DockerClean => "docker.clean",

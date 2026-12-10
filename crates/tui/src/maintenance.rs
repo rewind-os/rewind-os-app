@@ -40,10 +40,13 @@ pub enum Action {
     DriversClean,
     HibernationOff,
     HibernationOn,
+    CompactOsStatus,
+    CompactOsOn,
+    CompactOsOff,
 }
 
 impl Action {
-    const ALL: [Action; 22] = [
+    const ALL: [Action; 25] = [
         Action::JournalUsage,
         Action::JournalVacuum,
         Action::KernelsList,
@@ -66,6 +69,9 @@ impl Action {
         Action::DriversClean,
         Action::HibernationOff,
         Action::HibernationOn,
+        Action::CompactOsStatus,
+        Action::CompactOsOn,
+        Action::CompactOsOff,
     ];
 
     pub fn request(self) -> Request {
@@ -100,6 +106,9 @@ impl Action {
             },
             Action::HibernationOff => Request::Hibernation { enabled: false },
             Action::HibernationOn => Request::Hibernation { enabled: true },
+            Action::CompactOsStatus => Request::CompactOsStatus,
+            Action::CompactOsOn => Request::CompactOsSet { on: true },
+            Action::CompactOsOff => Request::CompactOsSet { on: false },
         }
     }
 
@@ -117,6 +126,9 @@ impl Action {
             Action::RestoreList | Action::RestoreClean => tr("Restore points"),
             Action::DriversList | Action::DriversClean => tr("Old driver packages"),
             Action::HibernationOff | Action::HibernationOn => tr("Hibernation"),
+            Action::CompactOsStatus | Action::CompactOsOn | Action::CompactOsOff => {
+                tr("Compact OS")
+            }
         }
     }
 
@@ -144,6 +156,9 @@ impl Action {
             Action::DriversClean => tr("Remove old packages"),
             Action::HibernationOff => tr("Turn off"),
             Action::HibernationOn => tr("Turn on"),
+            Action::CompactOsStatus => tr("Check"),
+            Action::CompactOsOn => tr("Turn on"),
+            Action::CompactOsOff => tr("Turn off"),
         }
     }
 
@@ -182,6 +197,9 @@ impl Action {
             Action::HibernationOff | Action::HibernationOn => tr(
                 "Turning hibernation off deletes hiberfil.sys, which is often as large as your memory. Fast startup also stops working.",
             ),
+            Action::CompactOsStatus | Action::CompactOsOn | Action::CompactOsOff => {
+                tr(rewind_os_engine::compactos::ABOUT)
+            }
         }
     }
 
@@ -206,6 +224,16 @@ impl Action {
                 tr("Turn hibernation on?"),
                 tr("Windows creates hiberfil.sys again."),
                 tr("Turn on"),
+            ),
+            Action::CompactOsOn => (
+                tr("Turn Compact OS on?"),
+                tr(rewind_os_engine::compactos::TURN_ON_QUESTION),
+                tr("Turn on"),
+            ),
+            Action::CompactOsOff => (
+                tr("Turn Compact OS off?"),
+                tr(rewind_os_engine::compactos::TURN_OFF_QUESTION),
+                tr("Turn off"),
             ),
             Action::JournalVacuum => (
                 tr("Delete old journal entries?"),
@@ -271,7 +299,8 @@ impl Action {
             | Action::UpgradeSettings
             | Action::ComponentStore
             | Action::RestoreList
-            | Action::DriversList => return None,
+            | Action::DriversList
+            | Action::CompactOsStatus => return None,
         })
     }
 
@@ -385,6 +414,11 @@ impl State {
             Ok(Response::ToolOutput(text)) => (text.lines().map(str::to_owned).collect(), false),
             Ok(Response::Done(message)) => (vec![tr(message).to_owned()], false),
             Ok(Response::RestorePoints(report)) => (restore_lines(&report), false),
+            Ok(Response::CompactOs(status)) => (vec![tr(status.label()).to_owned()], false),
+            Ok(Response::CompactOsChanged(done)) => (
+                vec![trf(done.message(), &[("size", &bytes(done.bytes))])],
+                false,
+            ),
             Ok(Response::Drivers(report)) => (driver_lines(&report), false),
             Ok(Response::Kernels(report)) => (kernel_lines(&report), false),
             Ok(Response::Snaps(report)) => (snap_lines(&report), false),

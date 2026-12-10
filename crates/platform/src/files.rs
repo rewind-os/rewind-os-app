@@ -19,6 +19,25 @@ pub fn is_cloud_placeholder(_meta: &Metadata) -> bool {
     false
 }
 
+/// Windows keeps the file compressed through its overlay filter, as Compact OS does with its
+/// own programs: a reparse point that is neither a link nor a cloud file, taking less space on
+/// the disk than its length.
+#[cfg(windows)]
+pub fn is_overlay_compressed(path: &std::path::Path, meta: &Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const REPARSE_POINT: u32 = 0x0000_0400;
+    meta.file_attributes() & REPARSE_POINT != 0
+        && !meta.file_type().is_symlink()
+        && !is_cloud_placeholder(meta)
+        && filesize::file_real_size(path).is_ok_and(|real| real < meta.len())
+}
+
+/// Windows keeps the file compressed through its overlay filter: never elsewhere.
+#[cfg(not(windows))]
+pub fn is_overlay_compressed(_path: &std::path::Path, _meta: &Metadata) -> bool {
+    false
+}
+
 /// The space `meta`'s file takes on the disk. On Linux and macOS: the blocks allocated to it.
 /// On Windows: the allocated size of compressed, sparse and cloud files (which can be far less
 /// than their length, or nothing), asked only for those so a scan stays as fast; other files

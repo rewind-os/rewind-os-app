@@ -512,6 +512,13 @@ enum Maintenance {
         #[arg(long)]
         yes: bool,
     },
+    /// Whether Windows keeps its own files compressed (Compact OS), or turn it on or off.
+    CompactOs {
+        #[arg(value_parser = ["status", "on", "off"])]
+        state: String,
+        #[arg(long)]
+        yes: bool,
+    },
     /// How much space the system journal takes (Linux).
     Journal,
     /// Delete system journal entries older than two weeks (Linux, as administrator).
@@ -547,6 +554,7 @@ const MAINTENANCE_ONLY_SOME: &[(&str, &str)] = &[
     ("store", "maintenance.analyze_component_store"),
     ("cleanup", "maintenance.component_cleanup"),
     ("hibernation", "maintenance.hibernation"),
+    ("compact-os", "compact_os.status"),
     ("journal", "maintenance.journal_usage"),
     ("journal-clean", "maintenance.journal_vacuum"),
 ];
@@ -1025,6 +1033,14 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             confirm(yes)?;
             Request::Hibernation {
                 enabled: state == "on",
+            }
+        }
+        Command::Maintenance(Maintenance::CompactOs { state, yes }) => {
+            if state == "status" {
+                Request::CompactOsStatus
+            } else {
+                confirm(yes)?;
+                Request::CompactOsSet { on: state == "on" }
             }
         }
         Command::Maintenance(Maintenance::Journal) => Request::JournalUsage,
@@ -2565,6 +2581,13 @@ fn print_human(response: &Response, top: usize) {
         }
         Response::ToolOutput(text) => println!("{text}"),
         Response::Done(message) => println!("{}", tr(message)),
+        Response::CompactOs(status) => {
+            println!("{}", tr(status.label()));
+            println!("{}", tr(rewind_os_engine::compactos::ABOUT));
+        }
+        Response::CompactOsChanged(done) => {
+            println!("{}", trf(done.message(), &[("size", &bytes(done.bytes))]))
+        }
         Response::Recommendations(list) => {
             if list.is_empty() {
                 println!(

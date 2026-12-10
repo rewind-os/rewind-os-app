@@ -154,7 +154,7 @@ What Rewind OS did, and what it keeps, in plain sight.
 ## R8 — More room, less effort
 
 - [ ] R8.1 Windows: OneDrive files not opened in a long time made online-only (Files On-Demand), never one the person keeps on this device; they stay in the cloud and come back when opened
-- [ ] R8.2 Windows: Compact OS (Windows' own `compact /CompactOS`), what it would save and on and off, both reversible
+- [x] R8.2 Windows: Compact OS (Windows' own `compact /CompactOS`) on and off from Maintenance, both reversible: its state read from Windows' own programs (what `compact` says is in the system's language), what the system drive gained once on, and Home suggests it while a drive is tight (`maintenance compact-os` in the CLI)
 - [ ] R8.3 Windows: reserved storage (the space Windows keeps for its updates), shown and turned off or on with DISM
 - [ ] R8.4 Older versions of developer tools (.NET SDKs, Node versions of nvm, rustup toolchains, conda and pyenv environments, Android system images, unavailable Xcode simulators), each removed with the tool's own command
 - [ ] R8.5 iPhone and iPad backups (Apple Devices, iTunes, Finder): each with its device, date and size, older ones removed after asking

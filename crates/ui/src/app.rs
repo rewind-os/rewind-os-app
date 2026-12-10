@@ -151,6 +151,7 @@ impl Page {
             Page::Maintenance => &[
                 "maintenance.analyze_component_store",
                 "maintenance.hibernation",
+                "compact_os.status",
                 "maintenance.journal_usage",
                 "restore.list",
                 "drivers.list",

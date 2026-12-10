@@ -1459,3 +1459,16 @@ A newer backup of {device} stays. This one moves to the recycle bin ({size}).	Se
 Move the backup of {device} to the recycle bin?	¿Mover la copia de {device} a la papelera?
 Backups	Copias de seguridad
 {n} backups	{n} copias de seguridad
+List the virtual machines of VirtualBox, VMware, Hyper-V (Windows) and the Android emulator: what each one's disks take and when it was last used	Lista las máquinas virtuales de VirtualBox, VMware, Hyper-V (Windows) y el emulador de Android: lo que ocupan los discos de cada una y cuándo se usó por última vez
+Virtual machines and emulators, what their disks take and when each was last used. A machine is deleted from its own program, which also removes its snapshots.	Máquinas virtuales y emuladores, lo que ocupan sus discos y cuándo se usó cada uno por última vez. Una máquina se elimina desde su propio programa, que también quita sus instantáneas.
+Hyper-V's machines are read with administrator rights: open Rewind OS as administrator to see them.	Las máquinas de Hyper-V se leen con permisos de administrador: abre Rewind OS como administrador para verlas.
+Android emulator	Emulador de Android
+Virtual machines	Máquinas virtuales
+VirtualBox, VMware, Hyper-V and Android emulator machines, and when each was last used	Máquinas de VirtualBox, VMware, Hyper-V y del emulador de Android, y cuándo se usó cada una por última vez
+No virtual machines were found on this computer.	No se encontraron máquinas virtuales en este equipo.
+Last used {date}	Usada por última vez el {date}
+No record of when it was used	No consta cuándo se usó
+Not used in a year	Sin usar en un año
+{n} machines	{n} máquinas
+Virtual machines of VirtualBox, VMware, Hyper-V and the Android emulator: what each takes and when it was last used.	Máquinas virtuales de VirtualBox, VMware, Hyper-V y el emulador de Android: lo que ocupa cada una y cuándo se usó por última vez.
+Reading virtual machines	Leyendo las máquinas virtuales

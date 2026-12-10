@@ -26,6 +26,7 @@ pub mod speed;
 pub mod startup;
 mod style;
 pub mod vdisks;
+pub mod vms;
 
 pub use app::{App, Effect, View};
 pub use jobs::{Jobs, Purpose};

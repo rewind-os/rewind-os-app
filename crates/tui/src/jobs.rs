@@ -34,6 +34,7 @@ pub enum Purpose {
     DevtoolRemove,
     Backups,
     BackupsRemove,
+    Machines,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

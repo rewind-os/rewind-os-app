@@ -51,6 +51,7 @@ pub mod update;
 pub mod upgrade;
 pub mod usage;
 pub mod vdisks;
+pub mod vms;
 mod walk;
 
 use serde::{Deserialize, Serialize};
@@ -305,6 +306,10 @@ pub const TOOLS: &[ToolSpec] = &[
     )
     .changes()
     .only(WINDOWS_MAC),
+    ToolSpec::new(
+        "vms.list",
+        "List the virtual machines of VirtualBox, VMware, Hyper-V (Windows) and the Android emulator: what each one's disks take and when it was last used",
+    ),
     ToolSpec::new(
         "games.list",
         "List the installed games of each launcher (Steam; Epic Games on Windows and macOS; GOG, EA app and Battle.net on Windows): what each takes and when it was last played",
@@ -706,6 +711,8 @@ pub enum Request {
     BackupsList,
     #[serde(rename = "backups.remove")]
     BackupsRemove { paths: Vec<PathBuf> },
+    #[serde(rename = "vms.list")]
+    VmsList,
     #[serde(rename = "devtools.list")]
     DevtoolsList,
     #[serde(rename = "devtools.remove")]
@@ -913,6 +920,7 @@ pub enum Response {
     Models(models::Report),
     ModelRemoved(models::Removed),
     Backups(backups::Report),
+    VirtualMachines(vms::Report),
     Devtools(devtools::Report),
     DevtoolRemoved(devtools::Removed),
     Leftovers(Vec<leftovers::Leftover>),
@@ -1019,6 +1027,7 @@ impl Engine {
             Request::ModelsList => Ok(Response::Models(models::list())),
             Request::ModelRemove { id } => models::remove(&id).map(Response::ModelRemoved),
             Request::BackupsList => Ok(Response::Backups(backups::list(task))),
+            Request::VmsList => vms::list(task).map(Response::VirtualMachines),
             Request::BackupsRemove { paths } => {
                 backups::remove(&paths, task).map(Response::Trashed)
             }
@@ -1209,6 +1218,7 @@ impl Request {
             Request::ModelRemove { .. } => "models.remove",
             Request::BackupsList => "backups.list",
             Request::BackupsRemove { .. } => "backups.remove",
+            Request::VmsList => "vms.list",
             Request::DevtoolsList => "devtools.list",
             Request::DevtoolRemove { .. } => "devtools.remove",
             Request::GamesList => "games.list",

@@ -26,6 +26,7 @@ pub enum Glyph {
     Cloud,
     Code,
     Phone,
+    Machine,
 }
 
 /// Draws `glyph` centred in `rect` (any size; drawn at 16 points).
@@ -228,6 +229,16 @@ pub fn paint(painter: &Painter, rect: Rect, glyph: Glyph, color: Color32) {
             outline.extend(arc(p(11.75, 10.0), 2.5, 1.4, 2.5));
             outline.push(p(4.5, 12.5));
             line(outline);
+        }
+        Glyph::Machine => {
+            // A screen on its stand.
+            rounded(
+                painter,
+                Rect::from_min_max(p(1.5, 2.5), p(14.5, 11.0)),
+                stroke,
+            );
+            line(vec![p(8.0, 11.0), p(8.0, 13.5)]);
+            line(vec![p(5.0, 13.5), p(11.0, 13.5)]);
         }
         Glyph::Phone => {
             // A phone standing up, with its button.

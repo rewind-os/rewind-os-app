@@ -57,6 +57,9 @@ large forgotten files and programs that start with the system for no reason.
 - **SDKs and toolchains**: Rust toolchains, Node.js versions of nvm, Python versions of pyenv, conda
   environments, Android system images and Xcode simulators without their runtime, next to what is in use, what each takes, each removed with the tool's own command after asking; the
   version in use is never offered.
+- **Virtual machines** of VirtualBox, VMware, Hyper-V (Windows) and the Android emulator: what
+  each one's disks take and when it was last used, with its folder. A machine is deleted from its
+  own program, which also removes its snapshots.
 - **Device backups** (Windows, macOS): iPhone and iPad backups of Apple Devices, iTunes or
   Finder, each with its device, date and size, moved to the recycle bin after asking.
 - **OneDrive** (Windows): files you have not opened or changed in six months, kept on this
@@ -120,6 +123,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Installed programs | ✓ (and Store apps) | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
 | When each program was last opened | ✓ | ✓ (GNOME) | ✓ (Spotlight) |
 | Games (Steam; Epic Games on Windows and macOS; GOG, EA app, Battle.net on Windows), AI models (Ollama, Hugging Face) | ✓ | ✓ | ✓ |
+| Virtual machines (VirtualBox, VMware, Android emulator; Hyper-V on Windows) | ✓ | ✓ | ✓ |
 | iPhone and iPad backups | ✓ | — | ✓ |
 | Developer tools: older Rust toolchains, Node.js (nvm), Python (pyenv), conda, Android images, Xcode simulators | ✓ (no pyenv, no Xcode) | ✓ (no Xcode) | ✓ |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |

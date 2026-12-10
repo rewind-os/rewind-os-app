@@ -21,6 +21,7 @@ pub enum Page {
     Leftovers,
     BuildFolders,
     VirtualDisks,
+    Machines,
     Models,
     DevTools,
     Backups,
@@ -56,6 +57,7 @@ impl Group {
                 Page::Leftovers,
                 Page::BuildFolders,
                 Page::VirtualDisks,
+                Page::Machines,
                 Page::Models,
                 Page::DevTools,
                 Page::Backups,
@@ -120,7 +122,7 @@ impl Group {
 }
 
 impl Page {
-    const ALL: [Page; 18] = [
+    const ALL: [Page; 19] = [
         Page::Overview,
         Page::Analyzer,
         Page::Duplicates,
@@ -128,6 +130,7 @@ impl Page {
         Page::Leftovers,
         Page::BuildFolders,
         Page::VirtualDisks,
+        Page::Machines,
         Page::Models,
         Page::DevTools,
         Page::Backups,
@@ -151,6 +154,7 @@ impl Page {
             Page::Leftovers => &["leftovers.find"],
             Page::BuildFolders => &["dev.find"],
             Page::VirtualDisks => &["vdisk.list"],
+            Page::Machines => &["vms.list"],
             Page::Models => &["models.list"],
             Page::DevTools => &["devtools.list"],
             Page::Backups => &["backups.list"],
@@ -196,6 +200,7 @@ impl Page {
             Page::Leftovers => "Program leftovers",
             Page::BuildFolders => "Build folders",
             Page::VirtualDisks => "Virtual disks",
+            Page::Machines => "Virtual machines",
             Page::Models => "AI models",
             Page::DevTools => "SDKs and toolchains",
             Page::Backups => "Device backups",
@@ -221,6 +226,7 @@ impl Page {
             Page::Leftovers => Glyph::Leftovers,
             Page::BuildFolders => Glyph::BuildFolders,
             Page::VirtualDisks => Glyph::Stack,
+            Page::Machines => Glyph::Machine,
             Page::Models => Glyph::Download,
             Page::DevTools => Glyph::Code,
             Page::Backups => Glyph::Phone,
@@ -246,6 +252,9 @@ impl Page {
                 "node_modules, target and other folders your projects can rebuild"
             }
             Page::VirtualDisks => "WSL and Docker disks that kept space Windows can have back",
+            Page::Machines => {
+                "VirtualBox, VMware, Hyper-V and Android emulator machines, and when each was last used"
+            }
             Page::Models => "Models of Ollama and Hugging Face, and what each takes",
             Page::Backups => "iPhone and iPad backups, with their device, date and size",
             Page::DevTools => {
@@ -435,6 +444,7 @@ pub struct App {
     games: pages::games::State,
     models: pages::models::State,
     dev_tools: pages::devtools::State,
+    machines: pages::vms::State,
     backups: pages::backups::State,
     onedrive: pages::onedrive::State,
     programs: pages::programs::State,
@@ -488,6 +498,7 @@ impl App {
             games: Default::default(),
             models: Default::default(),
             dev_tools: Default::default(),
+            machines: Default::default(),
             backups: Default::default(),
             onedrive: Default::default(),
             programs: Default::default(),
@@ -513,6 +524,7 @@ impl App {
             || self.games.busy()
             || self.models.busy()
             || self.dev_tools.busy()
+            || self.machines.busy()
             || self.backups.busy()
             || self.onedrive.busy()
             || self.programs.busy()
@@ -774,6 +786,7 @@ impl eframe::App for App {
                     Page::Leftovers => self.leftovers.ui(ui, shared),
                     Page::BuildFolders => self.build_folders.ui(ui, shared),
                     Page::VirtualDisks => self.vdisks.ui(ui, shared),
+                    Page::Machines => self.machines.ui(ui, shared),
                     Page::Models => self.models.ui(ui, shared),
                     Page::DevTools => self.dev_tools.ui(ui, shared),
                     Page::Backups => self.backups.ui(ui, shared),

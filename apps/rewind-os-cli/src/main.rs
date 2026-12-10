@@ -117,6 +117,8 @@ enum Command {
         yes: bool,
     },
     /// iPhone and iPad backups of Apple Devices, iTunes or Finder: device, date and size.
+    /// Virtual machines of VirtualBox, VMware, Hyper-V and the Android emulator: what each takes and when it was last used.
+    Vms,
     Backups {
         /// Move the backup in this folder to the recycle bin (from `backups`); can be repeated.
         #[arg(long, value_name = "PATH")]
@@ -1038,6 +1040,7 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             Request::DevtoolRemove { id }
         }
         Command::Devtools { remove: None, .. } => Request::DevtoolsList,
+        Command::Vms => Request::VmsList,
         Command::Backups { remove, yes } => {
             if remove.is_empty() {
                 Request::BackupsList
@@ -1601,6 +1604,34 @@ fn print_human(response: &Response, top: usize) {
             for (path, why) in &done.failed {
                 println!("{}", paint::warn(format!("{}: {why}", path.display())));
             }
+        }
+        Response::VirtualMachines(report) => {
+            for note in &report.notes {
+                eprintln!("{}", paint::warn(tr(note)));
+            }
+            if report.machines.is_empty() {
+                println!("{}", tr("No virtual machines were found on this computer."));
+                return;
+            }
+            for m in &report.machines {
+                // When it was last used, where that can be told; blank when unknown.
+                let used = m
+                    .last_used
+                    .map(rewind_os_engine::format::local_date)
+                    .unwrap_or_default();
+                println!(
+                    "{}  {used:<10}  {:<16}  {}  {}",
+                    paint::size(format!("{:>10}", bytes(m.bytes))),
+                    tr(m.kind.label()),
+                    m.name,
+                    paint::muted(m.folder.display())
+                );
+            }
+            println!(
+                "\n{}: {}",
+                paint::heading(tr("Space they take")),
+                paint::size(bytes(report.bytes))
+            );
         }
         Response::Backups(report) => {
             for path in &report.unreadable {

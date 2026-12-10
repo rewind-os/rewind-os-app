@@ -768,7 +768,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
         });
         let download_duplicates = s.spawn(|| {
             downloads.clone().and_then(|p| {
-                duplicates::find(&p, duplicates::DEFAULT_MIN_BYTES, task)
+                duplicates::find(&p, duplicates::DEFAULT_MIN_BYTES, false, task)
                     .ok()
                     .map(|r| (p, r.reclaimable()))
             })

@@ -30,20 +30,35 @@ pub const PROGRAM_FOLDER: &str = "Duplicates are not searched inside program fol
 pub struct Copy {
     pub path: PathBuf,
     pub modified: Option<DateTime<Utc>>,
+    /// What this file takes: the same for every copy of identical files.
+    #[serde(default)]
+    pub bytes: u64,
+    /// A photo's width and height, in similar sets.
+    #[serde(default)]
+    pub pixels: Option<(u32, u32)>,
 }
 
-/// Files with identical contents.
+/// Files with identical contents, or photos that look alike.
 #[derive(Debug, Clone, Serialize)]
 pub struct DuplicateSet {
-    /// Size of each copy.
+    /// Size of each copy; for similar photos, of the largest.
     pub bytes: u64,
-    /// Oldest first, which is usually the original.
+    /// Oldest first, which is usually the original; for similar photos, largest first.
     pub copies: Vec<Copy>,
+    /// Photos that look alike (a burst, an edited copy) but are not the same file: which to
+    /// keep is the person's choice, never made for them.
+    #[serde(default)]
+    pub similar: bool,
 }
 
 impl DuplicateSet {
-    /// Space freed by keeping one copy.
+    /// Space freed by keeping one copy: for similar photos, the largest.
     pub fn reclaimable(&self) -> u64 {
+        if self.similar {
+            let all: u64 = self.copies.iter().map(|c| c.bytes).sum();
+            let largest = self.copies.iter().map(|c| c.bytes).max().unwrap_or(0);
+            return all.saturating_sub(largest);
+        }
         self.bytes
             .saturating_mul(self.copies.len().saturating_sub(1) as u64)
     }
@@ -64,19 +79,38 @@ pub struct DuplicateReport {
     pub program_folders_skipped: u64,
     /// Stopped before the end: some duplicates may be missing.
     pub cancelled: bool,
+    /// Whether photos that look alike were looked for too.
+    #[serde(default)]
+    pub similar_photos: bool,
+    /// Photos that could not be decoded to compare, when similar photos were looked for.
+    #[serde(default)]
+    pub photos_unreadable: u64,
 }
 
 impl DuplicateReport {
+    /// What keeping one copy of each identical file frees (similar photos are not counted:
+    /// they are not copies).
     pub fn reclaimable(&self) -> u64 {
-        self.sets.iter().map(DuplicateSet::reclaimable).sum()
+        self.sets
+            .iter()
+            .filter(|s| !s.similar)
+            .map(DuplicateSet::reclaimable)
+            .sum()
     }
 
-    /// Every copy except the oldest of each set: a choice that always keeps one copy.
+    /// Every copy except the oldest of each set of identical files: a choice that always keeps
+    /// one copy. Similar photos are never chosen for the person.
     pub fn all_but_oldest(&self) -> Vec<PathBuf> {
         self.sets
             .iter()
+            .filter(|s| !s.similar)
             .flat_map(|s| s.copies.iter().skip(1).map(|c| c.path.clone()))
             .collect()
+    }
+
+    /// The sets of photos that look alike.
+    pub fn similar(&self) -> impl Iterator<Item = &DuplicateSet> {
+        self.sets.iter().filter(|s| s.similar)
     }
 }
 
@@ -118,7 +152,12 @@ impl Collected {
 }
 
 /// Finds files under `root` with identical contents, of at least `min_bytes` each.
-pub fn find(root: &Path, min_bytes: u64, task: &Task) -> Result<DuplicateReport> {
+pub fn find(
+    root: &Path,
+    min_bytes: u64,
+    similar_photos: bool,
+    task: &Task,
+) -> Result<DuplicateReport> {
     let meta = fs::symlink_metadata(root).map_err(|source| EngineError::Io {
         path: root.to_path_buf(),
         source,
@@ -140,6 +179,20 @@ pub fn find(root: &Path, min_bytes: u64, task: &Task) -> Result<DuplicateReport>
     for c in collected.files {
         by_size.entry(c.bytes).or_default().push(c);
     }
+    let photos: Vec<Candidate> = if similar_photos {
+        by_size
+            .values()
+            .flatten()
+            .filter(|c| crate::similar::is_photo(&c.path))
+            .map(|c| Candidate {
+                path: c.path.clone(),
+                bytes: c.bytes,
+                modified: c.modified,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
     let groups: Vec<Vec<Candidate>> = by_size.into_values().filter(|g| g.len() > 1).collect();
 
     task.set_stage("Comparing files");
@@ -161,6 +214,23 @@ pub fn find(root: &Path, min_bytes: u64, task: &Task) -> Result<DuplicateReport>
                 .cmp(&b.copies.first().map(|c| &c.path))
         })
     });
+    let mut photos_unreadable = 0;
+    if similar_photos && !task.is_cancelled() {
+        // Every copy of an identical file but the first is already offered: compared once.
+        let extra: HashSet<&Path> = sets
+            .iter()
+            .flat_map(|s| s.copies.iter().skip(1).map(|c| c.path.as_path()))
+            .collect();
+        let photos: Vec<(PathBuf, u64, Option<DateTime<Utc>>)> = photos
+            .into_iter()
+            .filter(|c| !extra.contains(c.path.as_path()))
+            .map(|c| (c.path, c.bytes, c.modified.map(DateTime::<Utc>::from)))
+            .collect();
+        task.set_stage("Comparing photos");
+        let (found, failed) = crate::similar::sets(photos, task);
+        photos_unreadable = failed;
+        sets.extend(found);
+    }
     Ok(DuplicateReport {
         root: root.to_path_buf(),
         min_bytes,
@@ -170,6 +240,8 @@ pub fn find(root: &Path, min_bytes: u64, task: &Task) -> Result<DuplicateReport>
         cloud_skipped: collected.cloud,
         program_folders_skipped: collected.programs,
         cancelled: task.is_cancelled(),
+        similar_photos,
+        photos_unreadable,
     })
 }
 
@@ -276,6 +348,8 @@ fn compare(group: Vec<Candidate>, task: &Task) -> (Vec<DuplicateSet>, u64) {
                         Copy {
                             path: c.path,
                             modified: c.modified.map(DateTime::<Utc>::from),
+                            bytes,
+                            pixels: None,
                         },
                     )
                 })
@@ -284,6 +358,7 @@ fn compare(group: Vec<Candidate>, task: &Task) -> (Vec<DuplicateSet>, u64) {
             sets.push(DuplicateSet {
                 bytes,
                 copies: copies.into_iter().map(|(_, c)| c).collect(),
+                similar: false,
             });
         }
     }

@@ -281,31 +281,67 @@ fn uninstalling_asks_first_and_names_the_program_under_the_cursor() {
     }
 }
 
-fn duplicates_view() -> App {
-    use rewind_os_engine::duplicates::{Copy, DuplicateReport, DuplicateSet};
-    let set = |name: &str, n: usize| DuplicateSet {
+fn duplicate_set(
+    name: &str,
+    n: usize,
+    similar: bool,
+) -> rewind_os_engine::duplicates::DuplicateSet {
+    use rewind_os_engine::duplicates::{Copy, DuplicateSet};
+    DuplicateSet {
         bytes: 1_000,
         copies: (0..n)
             .map(|i| Copy {
                 path: PathBuf::from(format!("/d/{name}{i}")),
                 modified: None,
+                bytes: 1_000,
+                pixels: None,
             })
             .collect(),
-    };
+        similar,
+    }
+}
+
+fn duplicates_view_with(sets: Vec<rewind_os_engine::duplicates::DuplicateSet>) -> App {
+    use rewind_os_engine::duplicates::DuplicateReport;
     let mut app = App::new(PathBuf::from("/d"));
     press(&mut app, &[KeyCode::Char('6')]);
     let report = DuplicateReport {
         root: PathBuf::from("/d"),
         min_bytes: 1,
-        sets: vec![set("a", 2), set("b", 3)],
+        similar_photos: sets.iter().any(|s| s.similar),
+        sets,
         files_seen: 5,
         unreadable: 0,
         cloud_skipped: 0,
         program_folders_skipped: 0,
         cancelled: false,
+        photos_unreadable: 0,
     };
     app.finished(Purpose::Duplicates, Ok(Response::Duplicates(report)));
     app
+}
+
+fn duplicates_view() -> App {
+    duplicates_view_with(vec![
+        duplicate_set("a", 2, false),
+        duplicate_set("b", 3, false),
+    ])
+}
+
+#[test]
+fn picking_all_but_the_oldest_never_picks_a_similar_photo() {
+    let mut app = duplicates_view_with(vec![
+        duplicate_set("a", 2, false),
+        duplicate_set("photo", 3, true),
+    ]);
+    press(&mut app, &[KeyCode::Char('a')]);
+    assert!(app.duplicates.selected.contains(&PathBuf::from("/d/a1")));
+    assert!(
+        app.duplicates
+            .selected
+            .iter()
+            .all(|p| !p.to_string_lossy().contains("photo"))
+    );
 }
 
 #[test]

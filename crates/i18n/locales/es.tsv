@@ -384,8 +384,8 @@ Window animations	Animaciones de ventanas
 Windows open and minimise instantly, without animation.	Las ventanas se abren y minimizan al instante, sin animación.
 Duplicate files	Archivos duplicados
 Find files you have more than once	Encuentra archivos que tienes más de una vez
-Find files with identical contents under a folder	Busca archivos con el mismo contenido dentro de una carpeta
-Files with exactly the same contents. Keep one copy and move the others to the recycle bin.	Archivos con exactamente el mismo contenido. Conserva una copia y mueve las demás a la papelera.
+Find files with identical contents under a folder, and photos that look alike when asked	Busca archivos con el mismo contenido en una carpeta y, si se pide, fotos que se parecen
+Files with exactly the same contents, and if you like photos that look alike (bursts, edited copies). Keep one and move the others to the recycle bin.	Archivos con exactamente el mismo contenido y, si quieres, fotos que se parecen (ráfagas, copias editadas). Conserva uno y mueve los demás a la papelera.
 Duplicates are not searched inside the operating system's folders.	No se buscan duplicados dentro de las carpetas del sistema operativo.
 Looking for files	Buscando archivos
 Comparing files	Comparando archivos
@@ -403,7 +403,7 @@ Clear	Desmarcar
 {n} copies of {size}	{n} copias de {size}
 frees {size}	libera {size}
 Keep at least one copy.	Conserva al menos una copia.
-{n} copies ({size}) will be moved to the recycle bin. One copy of each file stays where it is.	Se moverán {n} copias ({size}) a la papelera. Una copia de cada archivo se queda donde está.
+{n} files ({size}) will be moved to the recycle bin. One of each set stays where it is.	{n} archivos ({size}) se moverán a la papelera. Uno de cada grupo se queda donde está.
 {n} sets of identical files; keeping one copy of each frees {size}.	{n} grupos de archivos idénticos; conservar una copia de cada uno libera {size}.
 {size} of hard links (one file under several names) was counted once.	{size} de enlaces duros (un mismo archivo con varios nombres) se han contado una sola vez.
 Duplicate files in Downloads use {size}	Los archivos duplicados en Descargas ocupan {size}
@@ -1475,3 +1475,16 @@ Reading virtual machines	Leyendo las máquinas virtuales
 {free} free. Open Rewind OS to see what takes the space.	Quedan {free} libres. Abre Rewind OS para ver qué ocupa el espacio.
 A notification said {drive} was almost full ({free} free).	Una notificación avisó de que {drive} estaba casi llena ({free} libres).
 {drive} was almost full ({free} free), but the notification could not be shown: {why}	{drive} estaba casi llena ({free} libres), pero no se pudo mostrar la notificación: {why}
+{n} sets of similar photos.	{n} grupos de fotos parecidas.
+Similar photos too	También fotos parecidas
+Also looks for JPEG and PNG photos that look alike: bursts, edited or resized copies. Which one to keep is your choice.	Busca también fotos JPEG y PNG que se parecen: ráfagas y copias editadas o redimensionadas. Cuál conservar lo decides tú.
+{n} sets of similar photos, up to {size} if you keep one of each. Nothing is chosen for you: they are not the same picture.	{n} grupos de fotos parecidas, hasta {size} si conservas una de cada uno. No se elige nada por ti: no son la misma imagen.
+{n} sets of similar photos (≈), up to {size} if you keep one of each. Nothing is chosen for you: they are not the same picture.	{n} grupos de fotos parecidas (≈), hasta {size} si conservas una de cada uno. No se elige nada por ti: no son la misma imagen.
+{n} photos could not be read to compare.	No se pudieron leer {n} fotos para compararlas.
+{n} similar photos	{n} fotos parecidas
+up to {size} if you keep one	hasta {size} si conservas una
+Look alike	Se parecen
+Similar photos: on	Fotos parecidas: sí
+Similar photos: off	Fotos parecidas: no
+Comparing photos	Comparando fotos
+Also look for JPEG and PNG photos that look alike (bursts, edited copies).	Busca también fotos JPEG y PNG que se parecen (ráfagas, copias editadas).

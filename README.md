@@ -36,7 +36,9 @@ large forgotten files and programs that start with the system for no reason.
   to the recycle bin.
 - **Duplicate files**: files with exactly the same contents (size, then first block, then a full
   BLAKE3 hash). Hard links are not counted as copies and cloud-only files are not downloaded. One
-  copy of each file always stays; the others go to the recycle bin.
+  copy of each file always stays; the others go to the recycle bin. If you like, **similar
+  photos** too: JPEG and PNG pictures that look alike (bursts, edited or resized copies), found
+  by a perceptual hash. Which one to keep is your choice: none is picked for you.
 - **Build folders**: `node_modules`, Rust's `target`, Python virtual environments, Gradle, Maven,
   .NET, Flutter and CMake output, and web framework caches in your projects. A folder counts only
   beside the file that proves what it is (`package.json` with its lockfile, `Cargo.toml` with

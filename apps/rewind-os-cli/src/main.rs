@@ -85,6 +85,9 @@ enum Command {
         /// How many sets to print.
         #[arg(long, default_value_t = 20)]
         top: usize,
+        /// Also look for JPEG and PNG photos that look alike (bursts, edited copies).
+        #[arg(long)]
+        similar_photos: bool,
     },
     /// Build folders of software projects (node_modules, target, virtual environments).
     #[command(subcommand)]
@@ -838,9 +841,15 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             Request::TweakSet { id, applied: false }
         }
         Command::Scan { path, .. } => Request::DiskScan { root: path },
-        Command::Duplicates { path, min_mb, .. } => Request::Duplicates {
+        Command::Duplicates {
+            path,
+            min_mb,
+            similar_photos,
+            ..
+        } => Request::Duplicates {
             root: path,
             min_bytes: Some(min_mb.saturating_mul(1024 * 1024)),
+            similar_photos,
         },
         Command::Files { dir } => Request::ListFiles { dir },
         Command::Dev(Dev::Find { path, .. }) => Request::DevFind { root: path },
@@ -1458,7 +1467,10 @@ fn print_human(response: &Response, top: usize) {
                 trf(
                     "{n} sets of identical files; keeping one copy of each frees {size}.",
                     &[
-                        ("n", &count(report.sets.len() as u64)),
+                        (
+                            "n",
+                            &count(report.sets.iter().filter(|s| !s.similar).count() as u64)
+                        ),
                         ("size", &bytes(report.reclaimable())),
                     ]
                 )
@@ -1498,7 +1510,33 @@ fn print_human(response: &Response, top: usize) {
                     )
                 );
             }
-            for set in report.sets.iter().take(top) {
+            if report.similar_photos {
+                let similar: Vec<_> = report.similar().collect();
+                println!(
+                    "{}",
+                    trf(
+                        "{n} sets of similar photos, up to {size} if you keep one of each. Nothing is chosen for you: they are not the same picture.",
+                        &[
+                            ("n", &count(similar.len() as u64)),
+                            (
+                                "size",
+                                &bytes(similar.iter().map(|s| s.reclaimable()).sum())
+                            ),
+                        ]
+                    )
+                );
+                if report.photos_unreadable > 0 {
+                    println!(
+                        "{}",
+                        paint::warn(trf(
+                            "{n} photos could not be read to compare.",
+                            &[("n", &count(report.photos_unreadable))]
+                        ))
+                    );
+                }
+            }
+            let identical = report.sets.iter().filter(|s| !s.similar);
+            for set in identical.take(top) {
                 println!(
                     "\n{} × {}",
                     bytes(set.bytes),
@@ -1506,6 +1544,27 @@ fn print_human(response: &Response, top: usize) {
                 );
                 for copy in &set.copies {
                     println!("  {}", copy.path.display());
+                }
+            }
+            for set in report.similar().take(top) {
+                println!(
+                    "\n{}",
+                    paint::heading(trf(
+                        "{n} similar photos",
+                        &[("n", &count(set.copies.len() as u64))]
+                    ))
+                );
+                for copy in &set.copies {
+                    let pixels = copy
+                        .pixels
+                        .map(|(w, h)| format!("{w} × {h}"))
+                        .unwrap_or_default();
+                    println!(
+                        "  {}  {:>11}  {}",
+                        paint::size(format!("{:>10}", bytes(copy.bytes))),
+                        pixels,
+                        copy.path.display()
+                    );
                 }
             }
         }

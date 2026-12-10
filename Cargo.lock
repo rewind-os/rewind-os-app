@@ -1952,6 +1952,8 @@ dependencies = [
  "num-traits",
  "png 0.18.1",
  "tiff",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]
@@ -3718,6 +3720,7 @@ dependencies = [
  "flate2",
  "glob",
  "ico",
+ "image",
  "minisign-verify",
  "parking_lot 0.13.0",
  "pelite",

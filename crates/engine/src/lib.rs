@@ -40,6 +40,7 @@ pub mod restore;
 pub mod safety;
 pub mod scan;
 pub mod schedule;
+pub mod similar;
 pub mod snaps;
 pub mod snapshots;
 pub mod space;
@@ -222,7 +223,7 @@ pub const TOOLS: &[ToolSpec] = &[
     ),
     ToolSpec::new(
         "disk.duplicates",
-        "Find files with identical contents under a folder",
+        "Find files with identical contents under a folder, and photos that look alike when asked",
     ),
     ToolSpec::new(
         "dev.find",
@@ -661,6 +662,9 @@ pub enum Request {
         root: PathBuf,
         #[serde(default)]
         min_bytes: Option<u64>,
+        /// Also look for photos that look alike (bursts, edited copies).
+        #[serde(default)]
+        similar_photos: bool,
     },
     /// `root` defaults to the home folder.
     #[serde(rename = "dev.find")]
@@ -1009,9 +1013,14 @@ impl Engine {
                 Response::Scan(Arc::new(tree))
             }),
             Request::ListFiles { dir } => scan::list_files(&dir).map(Response::Files),
-            Request::Duplicates { root, min_bytes } => duplicates::find(
+            Request::Duplicates {
+                root,
+                min_bytes,
+                similar_photos,
+            } => duplicates::find(
                 &root,
                 min_bytes.unwrap_or(duplicates::DEFAULT_MIN_BYTES),
+                similar_photos,
                 task,
             )
             .map(Response::Duplicates),

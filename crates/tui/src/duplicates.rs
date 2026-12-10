@@ -1,5 +1,6 @@
-//! Duplicate files: copies with identical contents under a folder, picked one by one and moved to
-//! the recycle bin after a confirmation. One copy of each file always stays.
+//! Duplicate files: copies with identical contents under a folder, and if asked photos that look
+//! alike, picked one by one and moved to the recycle bin after a confirmation. One of each set
+//! always stays; similar photos are never picked for the person.
 
 use crate::app::Effect;
 use crate::dialog::{self, FolderField};
@@ -28,6 +29,8 @@ pub struct State {
     pub cursor: usize,
     pub confirming: bool,
     pub note: Option<(String, bool)>,
+    /// Also look for photos that look alike.
+    pub similar_photos: bool,
 }
 
 /// One copy in the list, with its set.
@@ -49,6 +52,7 @@ impl State {
             cursor: 0,
             confirming: false,
             note: None,
+            similar_photos: false,
         }
     }
 
@@ -74,6 +78,7 @@ impl State {
             Request::Duplicates {
                 root: self.folder.path(),
                 min_bytes: None,
+                similar_photos: self.similar_photos,
             },
         )]
     }
@@ -90,7 +95,7 @@ impl State {
             for copy in &set.copies {
                 if self.selected.contains(&copy.path) {
                     paths.push(copy.path.clone());
-                    size += set.bytes;
+                    size += copy.bytes;
                 }
             }
         }
@@ -146,6 +151,10 @@ impl State {
         match key.code {
             KeyCode::Char('e') => self.folder.editing = true,
             KeyCode::Char('r') => return self.search(),
+            KeyCode::Char('p') => {
+                self.similar_photos = !self.similar_photos;
+                return self.search();
+            }
             KeyCode::Enter if self.report.is_none() => return self.search(),
             KeyCode::Char(' ') => {
                 if let Some((_, path)) = rows.get(self.cursor)
@@ -159,9 +168,11 @@ impl State {
                 }
             }
             KeyCode::Char('a') => {
-                // Every copy but the oldest, which is usually the original.
+                // Every copy but the oldest, which is usually the original; similar photos are
+                // never picked for the person.
                 self.selected = sets
                     .iter()
+                    .filter(|s| !s.similar)
                     .flat_map(|s| s.copies.iter().skip(1).map(|c| c.path.clone()))
                     .collect();
             }
@@ -209,8 +220,17 @@ impl State {
         if jobs.running(Purpose::Duplicates).is_some() {
             return vec![("Esc", tr("Stop"))];
         }
+        let photos = if self.similar_photos {
+            tr("Similar photos: on")
+        } else {
+            tr("Similar photos: off")
+        };
         if self.report.is_none() {
-            return vec![("Enter", tr("Search")), ("e", tr("Choose a folder"))];
+            return vec![
+                ("Enter", tr("Search")),
+                ("e", tr("Choose a folder")),
+                ("p", photos),
+            ];
         }
         vec![
             ("Space", tr("Pick")),
@@ -219,6 +239,7 @@ impl State {
             ("Enter", tr("Move to recycle bin")),
             ("e", tr("Choose a folder")),
             ("r", tr("Search again")),
+            ("p", photos),
         ]
     }
 
@@ -267,7 +288,11 @@ impl State {
         };
         let sets = self.remaining();
         let items = self.items(&sets);
-        let reclaimable: u64 = sets.iter().map(|s| s.reclaimable()).sum();
+        let reclaimable: u64 = sets
+            .iter()
+            .filter(|s| !s.similar)
+            .map(|s| s.reclaimable())
+            .sum();
         let (chosen, chosen_size) = self.chosen();
         let mut top = vec![Line::from(vec![
             Span::raw(tr("Space you can free")),
@@ -320,16 +345,22 @@ impl State {
                 } else {
                     "[ ]"
                 };
-                let size = if item.first {
-                    format!("{:>10}", bytes(item.set.bytes))
+                let own = item
+                    .set
+                    .copies
+                    .iter()
+                    .find(|c| &c.path == item.path)
+                    .map_or(item.set.bytes, |c| c.bytes);
+                let size = if item.first || item.set.similar {
+                    format!("{:>10}", bytes(own))
                 } else {
                     String::new()
                 };
                 let shown = dialog::under(item.path, &report.root);
-                let path = if item.first {
-                    shown
-                } else {
-                    format!("  {shown}")
+                let path = match (item.first, item.set.similar) {
+                    (true, true) => format!("≈ {shown}"),
+                    (true, false) => shown,
+                    (false, _) => format!("  {shown}"),
                 };
                 Row::new(vec![
                     Line::from(mark),
@@ -357,7 +388,7 @@ impl State {
         }
         if self.confirming {
             let body = vec![Line::from(trf(
-                "{n} copies ({size}) will be moved to the recycle bin. One copy of each file stays where it is.",
+                "{n} files ({size}) will be moved to the recycle bin. One of each set stays where it is.",
                 &[
                     ("n", &chosen.len().to_string()),
                     ("size", &bytes(chosen_size)),
@@ -396,6 +427,22 @@ fn notes(report: &DuplicateReport) -> Vec<String> {
             "{n} program folders were not searched: each program needs its own copy of its files.",
             &[("n", &count(report.program_folders_skipped))],
         ));
+    }
+    if report.similar_photos {
+        let similar: Vec<&DuplicateSet> = report.similar().collect();
+        notes.push(trf(
+            "{n} sets of similar photos (≈), up to {size} if you keep one of each. Nothing is chosen for you: they are not the same picture.",
+            &[
+                ("n", &count(similar.len() as u64)),
+                ("size", &bytes(similar.iter().map(|s| s.reclaimable()).sum())),
+            ],
+        ));
+        if report.photos_unreadable > 0 {
+            notes.push(trf(
+                "{n} photos could not be read to compare.",
+                &[("n", &count(report.photos_unreadable))],
+            ));
+        }
     }
     notes
 }

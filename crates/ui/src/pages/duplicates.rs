@@ -20,6 +20,8 @@ pub struct State {
     trash: Option<Job>,
     root: Option<PathBuf>,
     min_mb: u64,
+    /// Also look for photos that look alike.
+    similar_photos: bool,
     report: Option<DuplicateReport>,
     selected: HashSet<PathBuf>,
     moved: HashSet<PathBuf>,
@@ -33,6 +35,7 @@ impl Default for State {
             trash: None,
             root: duplicates::default_root(),
             min_mb: 1,
+            similar_photos: false,
             report: None,
             selected: HashSet::new(),
             moved: HashSet::new(),
@@ -61,6 +64,7 @@ impl State {
         let request = Request::Duplicates {
             root,
             min_bytes: Some(self.min_mb * MB),
+            similar_photos: self.similar_photos,
         };
         self.find = Some(Job::start(ctx, &shared.engine, request));
     }
@@ -72,13 +76,22 @@ impl State {
     fn poll(&mut self, ctx: &egui::Context, shared: &mut Shared) {
         match jobs::finished(&mut self.find, ctx) {
             Some(Ok(Response::Duplicates(report))) => {
-                shared.info(trf(
+                let identical = report.sets.iter().filter(|s| !s.similar).count();
+                let mut text = trf(
                     "Search finished: {n} sets of identical files, {size} can be freed.",
                     &[
-                        ("n", &count(report.sets.len() as u64)),
+                        ("n", &count(identical as u64)),
                         ("size", &bytes(report.reclaimable())),
                     ],
-                ));
+                );
+                if report.similar_photos {
+                    text.push(' ');
+                    text.push_str(&trf(
+                        "{n} sets of similar photos.",
+                        &[("n", &count(report.similar().count() as u64))],
+                    ));
+                }
+                shared.info(text);
                 self.selected.clear();
                 self.moved.clear();
                 self.report = Some(report);
@@ -131,7 +144,7 @@ impl State {
             ui,
             tr("Duplicate files"),
             tr(
-                "Files with exactly the same contents. Keep one copy and move the others to the recycle bin.",
+                "Files with exactly the same contents, and if you like photos that look alike (bursts, edited copies). Keep one and move the others to the recycle bin.",
             ),
         );
         self.controls(ui, shared);
@@ -180,6 +193,13 @@ impl State {
                 {
                     self.start(&ctx, shared, root);
                 }
+                ui.add_enabled(
+                    !busy,
+                    egui::Checkbox::new(&mut self.similar_photos, tr("Similar photos too")),
+                )
+                .on_hover_text(tr(
+                    "Also looks for JPEG and PNG photos that look alike: bursts, edited or resized copies. Which one to keep is your choice.",
+                ));
                 egui::ComboBox::from_id_salt("duplicates_min")
                     .selected_text(min_label(self.min_mb))
                     .show_ui(ui, |ui| {
@@ -233,8 +253,9 @@ impl State {
         let t = theme::current(ui.ctx());
         let busy = self.busy();
         let remaining = self.remaining(report);
-        let free: u64 = remaining.iter().map(|s| s.reclaimable()).sum();
-        let copies: u64 = remaining.iter().map(|s| s.copies.len() as u64).sum();
+        let identical: Vec<&DuplicateSet> = remaining.iter().filter(|s| !s.similar).collect();
+        let free: u64 = identical.iter().map(|s| s.reclaimable()).sum();
+        let copies: u64 = identical.iter().map(|s| s.copies.len() as u64).sum();
         charts::grid(ui, 3, 180.0, |ui, i| match i {
             0 => charts::stat_tile(
                 ui,
@@ -246,7 +267,7 @@ impl State {
             1 => charts::stat_tile(
                 ui,
                 tr("Files with copies"),
-                &count(report.sets.len() as u64),
+                &count(identical.len() as u64),
                 &trf("{n} copies in total", &[("n", &count(copies))]),
                 None,
             ),
@@ -284,16 +305,34 @@ impl State {
         if !notes.is_empty() {
             ui.label(RichText::new(notes.join(" ")).small().color(t.warn));
         }
+        if report.similar_photos {
+            let similar: Vec<&DuplicateSet> = remaining.iter().filter(|s| s.similar).collect();
+            let mut text = trf(
+                "{n} sets of similar photos, up to {size} if you keep one of each. Nothing is chosen for you: they are not the same picture.",
+                &[
+                    ("n", &count(similar.len() as u64)),
+                    (
+                        "size",
+                        &bytes(similar.iter().map(|s| s.reclaimable()).sum()),
+                    ),
+                ],
+            );
+            if report.photos_unreadable > 0 {
+                text.push(' ');
+                text.push_str(&trf(
+                    "{n} photos could not be read to compare.",
+                    &[("n", &count(report.photos_unreadable))],
+                ));
+            }
+            ui.label(RichText::new(text).small().color(t.text_muted));
+        }
         ui.add_space(8.0);
         let selected_bytes: u64 = report
             .sets
             .iter()
-            .flat_map(|s| {
-                s.copies
-                    .iter()
-                    .filter(|c| self.selected.contains(&c.path))
-                    .map(|_| s.bytes)
-            })
+            .flat_map(|s| s.copies.iter())
+            .filter(|c| self.selected.contains(&c.path))
+            .map(|c| c.bytes)
             .sum();
         ui.horizontal(|ui| {
             if ui
@@ -357,25 +396,41 @@ impl State {
                             ui.allocate_ui(egui::vec2(ui.available_width(), row_height), |ui| {
                                 ui.horizontal_centered(|ui| {
                                     ui.add_space(4.0);
+                                    let (heading, frees) = if set.similar {
+                                        (
+                                            trf(
+                                                "{n} similar photos",
+                                                &[("n", &count(set.copies.len() as u64))],
+                                            ),
+                                            trf(
+                                                "up to {size} if you keep one",
+                                                &[("size", &bytes(set.reclaimable()))],
+                                            ),
+                                        )
+                                    } else {
+                                        (
+                                            trf(
+                                                "{n} copies of {size}",
+                                                &[
+                                                    ("n", &count(set.copies.len() as u64)),
+                                                    ("size", &bytes(set.bytes)),
+                                                ],
+                                            ),
+                                            trf(
+                                                "frees {size}",
+                                                &[("size", &bytes(set.reclaimable()))],
+                                            ),
+                                        )
+                                    };
                                     ui.label(
-                                        RichText::new(trf(
-                                            "{n} copies of {size}",
-                                            &[
-                                                ("n", &count(set.copies.len() as u64)),
-                                                ("size", &bytes(set.bytes)),
-                                            ],
-                                        ))
-                                        .strong()
-                                        .family(crate::theme::bold()),
+                                        RichText::new(heading)
+                                            .strong()
+                                            .family(crate::theme::bold()),
                                     );
-                                    ui.label(
-                                        RichText::new(trf(
-                                            "frees {size}",
-                                            &[("size", &bytes(set.reclaimable()))],
-                                        ))
-                                        .small()
-                                        .color(t.text_muted),
-                                    );
+                                    if set.similar {
+                                        widgets::badge(ui, tr("Look alike"), t.accent);
+                                    }
+                                    ui.label(RichText::new(frees).small().color(t.text_muted));
                                 });
                             });
                         }
@@ -428,6 +483,16 @@ impl State {
                                         if show.clicked() {
                                             shared.reveal(copy.path.clone());
                                         }
+                                        if let Some((w, h)) = copy.pixels {
+                                            ui.label(
+                                                RichText::new(format!(
+                                                    "{}  ·  {w} × {h}",
+                                                    bytes(copy.bytes)
+                                                ))
+                                                .small()
+                                                .color(t.text_muted),
+                                            );
+                                        }
                                         let mut name =
                                             RichText::new(copy.path.display().to_string());
                                         if gone {
@@ -462,16 +527,12 @@ impl State {
         let size: u64 = report
             .sets
             .iter()
-            .map(|s| {
-                s.bytes
-                    * s.copies
-                        .iter()
-                        .filter(|c| self.selected.contains(&c.path))
-                        .count() as u64
-            })
+            .flat_map(|s| s.copies.iter())
+            .filter(|c| self.selected.contains(&c.path))
+            .map(|c| c.bytes)
             .sum();
         let body = trf(
-            "{n} copies ({size}) will be moved to the recycle bin. One copy of each file stays where it is.",
+            "{n} files ({size}) will be moved to the recycle bin. One of each set stays where it is.",
             &[("n", &paths.len().to_string()), ("size", &bytes(size))],
         );
         match widgets::confirm(

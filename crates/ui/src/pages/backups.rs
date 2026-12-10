@@ -190,7 +190,7 @@ fn figures(ui: &mut egui::Ui, report: &Report) {
         1 => charts::stat_tile(ui, tr("Space they take"), &bytes(report.bytes), "", None),
         _ => charts::stat_tile(
             ui,
-            tr("Largest"),
+            tr("Largest backup"),
             &largest.map(|b| bytes(b.bytes)).unwrap_or_default(),
             largest.map(|b| b.device.as_str()).unwrap_or(""),
             None,

@@ -1453,3 +1453,4 @@ A newer backup of {device} stays. This one moves to the recycle bin ({size}).	Se
 Move the backup of {device} to the recycle bin?	¿Mover la copia de {device} a la papelera?
 Backups	Copias de seguridad
 {n} backups	{n} copias de seguridad
+Largest backup	La copia más grande

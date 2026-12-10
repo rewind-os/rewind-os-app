@@ -1,6 +1,6 @@
-//! Games installed with Steam (`games.list`): what each takes and when it was last played.
-//! Uninstalling (`games.uninstall`) asks first, then leaves it to Steam, which asks again and
-//! removes the game.
+//! Installed games of each launcher (`games.list`): what each takes and when it was last
+//! played. Uninstalling (`games.uninstall`) asks first, then leaves it to the game's launcher,
+//! which asks again and removes the game.
 
 use crate::app::Shared;
 use crate::charts;
@@ -64,8 +64,9 @@ impl State {
         page_header_with(
             ui,
             tr("Games"),
-            tr(
-                "Games installed with Steam. Steam uninstalls a game and installs it again whenever you want to play.",
+            &trf(
+                "Games installed with {stores}. Each launcher uninstalls its games and installs them again whenever you want to play.",
+                &[("stores", &rewind_os_engine::games::store_names())],
             ),
             |ui| {
                 refresh = ui
@@ -88,7 +89,11 @@ impl State {
         };
         if games.is_empty() {
             ui.label(
-                RichText::new(tr("No games installed with Steam were found.")).color(t.text_muted),
+                RichText::new(trf(
+                    "No games installed with {stores} were found.",
+                    &[("stores", &rewind_os_engine::games::store_names())],
+                ))
+                .color(t.text_muted),
             );
             return;
         }
@@ -135,7 +140,7 @@ impl State {
                                 egui::Layout::left_to_right(egui::Align::Center),
                                 |ui| {
                                     widgets::icon_tile(ui, Glyph::Games, theme::TILES[3], 36.0);
-                                    widgets::card_text(ui, &game.name, game.store);
+                                    widgets::card_text(ui, &game.name, game.store.name());
                                 },
                             );
                         });
@@ -152,16 +157,16 @@ impl State {
                 "confirm_game_uninstall",
                 &trf("Uninstall {name}?", &[("name", &game.name)]),
                 &trf(
-                    "Steam opens and asks you to confirm. It removes the game ({size}); your saves in Steam Cloud stay, and Steam installs it again whenever you want.",
-                    &[("size", &bytes(game.bytes))],
+                    game.store.consequence(),
+                    &[("size", &bytes(game.bytes)), ("store", game.store.name())],
                 ),
-                tr("Continue in Steam"),
+                tr(game.store.proceed()),
             ) {
                 Choice::Open => {}
                 Choice::Cancelled => self.confirm = None,
                 Choice::Confirmed => {
                     let request = Request::GameUninstall {
-                        app_id: game.app_id,
+                        id: game.id.clone(),
                     };
                     self.confirm = None;
                     self.uninstall_job = Some(Job::start(&ctx, &shared.engine, request));
@@ -184,7 +189,7 @@ fn figures(ui: &mut egui::Ui, games: &[Game]) {
             ui,
             tr("Games"),
             &count(games.len() as u64),
-            tr("Installed with Steam"),
+            &stores_of(games),
             None,
         ),
         1 => charts::stat_tile(ui, tr("Space they take"), &bytes(total), "", None),
@@ -196,4 +201,15 @@ fn figures(ui: &mut egui::Ui, games: &[Game]) {
             None,
         ),
     });
+}
+
+/// The launchers that installed these games, for the figure under their count.
+fn stores_of(games: &[Game]) -> String {
+    let mut names: Vec<&str> = Vec::new();
+    for game in games {
+        if !names.contains(&game.store.name()) {
+            names.push(game.store.name());
+        }
+    }
+    names.join(", ")
 }

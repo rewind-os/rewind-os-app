@@ -52,7 +52,7 @@ impl InstalledProgram {
     }
 }
 
-fn sources() -> [(Hive, &'static str, &'static str); 3] {
+pub(crate) fn sources() -> [(Hive, &'static str, &'static str); 3] {
     [
         (Hive::LocalMachine, UNINSTALL, "hklm64"),
         (Hive::LocalMachine, UNINSTALL_32, "hklm32"),
@@ -184,7 +184,7 @@ pub fn measurable_folder(location: &Path, roots: &[PathBuf]) -> Option<PathBuf> 
 }
 
 /// Folders that hold many programs or the system, never measured as one program's.
-fn shared_roots() -> Vec<PathBuf> {
+pub(crate) fn shared_roots() -> Vec<PathBuf> {
     use rewind_os_platform::paths::Known;
     let mut roots: Vec<PathBuf> = [
         Known::ProgramFiles,
@@ -280,7 +280,7 @@ fn program_folder(p: &InstalledProgram) -> Option<PathBuf> {
     (!windows).then_some(folder)
 }
 
-fn read(hive: Hive, base: &str, tag: &str, sub: &str) -> Option<InstalledProgram> {
+pub(crate) fn read(hive: Hive, base: &str, tag: &str, sub: &str) -> Option<InstalledProgram> {
     let path = format!(r"{base}\{sub}");
     let values = registry::values(hive, &path);
     let text = |name: &str| {
@@ -473,7 +473,7 @@ fn msi_remove(args: &str) -> String {
 /// once is reported. `cmd /C` is never used: a program that needs elevation failed inside cmd
 /// without a word, and cmd's quote handling broke command lines with more than one quoted part.
 #[cfg(windows)]
-fn launch(command: &str) -> Result<()> {
+pub(crate) fn launch(command: &str) -> Result<()> {
     use std::os::windows::process::CommandExt;
     let exists = |p: &str| std::path::Path::new(p).is_file();
     let launch = split_command(command, exists)
@@ -555,7 +555,7 @@ fn launch_elevated(launch: Launch) -> Result<()> {
 }
 
 #[cfg(not(windows))]
-fn launch(_command: &str) -> Result<()> {
+pub(crate) fn launch(_command: &str) -> Result<()> {
     Err(rewind_os_platform::PlatformError::Unsupported("program uninstallers").into())
 }
 

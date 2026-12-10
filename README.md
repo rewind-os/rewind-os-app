@@ -70,8 +70,9 @@ large forgotten files and programs that start with the system for no reason.
 - **Installed programs** with their icons, search and their own uninstaller, apps installed from
   the Microsoft Store included, when each was last opened (where the system records it), and
   what each really takes on the disk when measured.
-- **Games** installed with Steam, on every system: what each takes and when it was last played,
-  uninstalled through Steam.
+- **Games** of each launcher: Steam on every system, Epic Games on Windows and macOS, and GOG,
+  the EA app and Battle.net on Windows. What each takes and when it was last played, where the
+  launcher records it, uninstalled through the launcher that installed it.
 - **Startup programs** on and off, using the system's own records, including the scheduled tasks
   programs add for themselves and the services they install (Windows' own are never shown;
   services are set to start when needed, never disabled).
@@ -118,7 +119,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Recommendations | ✓ | ✓ | ✓ |
 | Installed programs | ✓ (and Store apps) | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
 | When each program was last opened | ✓ | ✓ (GNOME) | ✓ (Spotlight) |
-| Games (Steam), AI models (Ollama, Hugging Face) | ✓ | ✓ | ✓ |
+| Games (Steam; Epic Games on Windows and macOS; GOG, EA app, Battle.net on Windows), AI models (Ollama, Hugging Face) | ✓ | ✓ | ✓ |
 | iPhone and iPad backups | ✓ | — | ✓ |
 | Developer tools: older Rust toolchains, Node.js (nvm), Python (pyenv), conda, Android images, Xcode simulators | ✓ (no pyenv, no Xcode) | ✓ (no Xcode) | ✓ |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |

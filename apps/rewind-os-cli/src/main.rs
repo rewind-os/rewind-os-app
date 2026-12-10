@@ -124,14 +124,14 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
-    /// Games installed with Steam: what each takes and when it was last played.
+    /// Installed games of each launcher: what each takes and when it was last played.
     Games {
         /// Least recently played first, instead of largest first.
         #[arg(long)]
         by_play: bool,
-        /// Ask Steam to uninstall the game with this id (Steam asks to confirm).
-        #[arg(long, value_name = "APP_ID")]
-        uninstall: Option<u32>,
+        /// Leave the game with this id to its launcher to uninstall (the launcher asks to confirm).
+        #[arg(long, value_name = "ID")]
+        uninstall: Option<String>,
         #[arg(long)]
         yes: bool,
     },
@@ -1047,12 +1047,12 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             }
         }
         Command::Games {
-            uninstall: Some(app_id),
+            uninstall: Some(id),
             yes,
             ..
         } => {
             confirm(yes)?;
-            Request::GameUninstall { app_id }
+            Request::GameUninstall { id }
         }
         Command::Games { by_play, .. } => {
             GAMES_BY_PLAY.store(by_play, std::sync::atomic::Ordering::Relaxed);
@@ -1687,7 +1687,13 @@ fn print_human(response: &Response, top: usize) {
         }
         Response::Games(games) => {
             if games.is_empty() {
-                println!("{}", tr("No games installed with Steam were found."));
+                println!(
+                    "{}",
+                    trf(
+                        "No games installed with {stores} were found.",
+                        &[("stores", &rewind_os_engine::games::store_names())]
+                    )
+                );
                 return;
             }
             let mut games: Vec<&rewind_os_engine::games::Game> = games.iter().collect();
@@ -1701,11 +1707,12 @@ fn print_human(response: &Response, top: usize) {
                     .map(rewind_os_engine::format::local_date)
                     .unwrap_or_default();
                 println!(
-                    "{}  {:>8}  {:<10}  {}",
+                    "{}  {:<10}  {:<10}  {}  {}",
                     paint::size(format!("{:>10}", bytes(g.bytes))),
-                    g.app_id,
                     played,
-                    g.name
+                    g.store.name(),
+                    g.name,
+                    paint::muted(&g.id)
                 );
             }
             println!(

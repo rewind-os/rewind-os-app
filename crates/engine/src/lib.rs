@@ -307,11 +307,11 @@ pub const TOOLS: &[ToolSpec] = &[
     .only(WINDOWS_MAC),
     ToolSpec::new(
         "games.list",
-        "List the games installed with Steam: what each takes and when it was last played",
+        "List the installed games of each launcher (Steam; Epic Games on Windows and macOS; GOG, EA app and Battle.net on Windows): what each takes and when it was last played",
     ),
     ToolSpec::new(
         "games.uninstall",
-        "Ask Steam to uninstall a game (Steam asks to confirm and removes it)",
+        "Leave a game to the launcher that installed it to uninstall (the launcher asks to confirm and removes it)",
     )
     .changes(),
     ToolSpec::new(
@@ -712,9 +712,9 @@ pub enum Request {
     DevtoolRemove { id: String },
     #[serde(rename = "games.list")]
     GamesList,
-    /// `app_id` as `games.list` gives it.
+    /// `id` as `games.list` gives it.
     #[serde(rename = "games.uninstall")]
-    GameUninstall { app_id: u32 },
+    GameUninstall { id: String },
     #[serde(rename = "programs.uninstall")]
     ProgramUninstall { key: String },
     #[serde(rename = "leftovers.find")]
@@ -1027,7 +1027,7 @@ impl Engine {
                 devtools::remove(&id, task).map(Response::DevtoolRemoved)
             }
             Request::GamesList => Ok(Response::Games(games::list())),
-            Request::GameUninstall { app_id } => games::uninstall(app_id).map(Response::Done),
+            Request::GameUninstall { id } => games::uninstall(&id).map(Response::Done),
             Request::ProgramUninstall { key } => {
                 programs::start_uninstaller(&key).map(Response::Done)
             }

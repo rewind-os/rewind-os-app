@@ -41,7 +41,7 @@ pub fn is_overlay_compressed(_path: &std::path::Path, _meta: &Metadata) -> bool 
 /// How a file of a cloud folder (OneDrive's Files On-Demand) is kept on this computer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CloudState {
-    /// Not a cloud file.
+    /// Not a cloud file (on systems without cloud folders).
     NotCloud,
     /// Only in the cloud, or being made so: opening it downloads it.
     OnlineOnly,
@@ -51,9 +51,10 @@ pub enum CloudState {
     KeptOnDevice,
 }
 
-/// The cloud state that Windows' file attributes describe.
+/// The cloud state that Windows' file attributes describe, for a file inside a cloud folder.
+/// Windows hides the cloud files' reparse point from programs that do not ask for it, so only
+/// the marks it shows count: on this computer unless pinned, unpinned or online only.
 pub fn cloud_state_of(attributes: u32) -> CloudState {
-    const REPARSE_POINT: u32 = 0x0000_0400;
     const OFFLINE: u32 = 0x0000_1000;
     const RECALL_ON_OPEN: u32 = 0x0004_0000;
     const PINNED: u32 = 0x0008_0000;
@@ -61,8 +62,6 @@ pub fn cloud_state_of(attributes: u32) -> CloudState {
     const RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
     if attributes & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0 {
         CloudState::OnlineOnly
-    } else if attributes & REPARSE_POINT == 0 {
-        CloudState::NotCloud
     } else if attributes & PINNED != 0 {
         CloudState::KeptOnDevice
     } else if attributes & UNPINNED != 0 {
@@ -493,7 +492,8 @@ mod cloud_tests {
         // Online only, or asked to be.
         assert_eq!(cloud_state_of(0x0040_1420), CloudState::OnlineOnly);
         assert_eq!(cloud_state_of(0x0010_0420), CloudState::OnlineOnly);
-        // A plain file.
-        assert_eq!(cloud_state_of(0x0000_0020), CloudState::NotCloud);
+        // As programs see a cloud file on this computer: Windows hides its reparse point.
+        assert_eq!(cloud_state_of(0x0000_0020), CloudState::Local);
+        assert_eq!(cloud_state_of(0x0008_0020), CloudState::KeptOnDevice);
     }
 }

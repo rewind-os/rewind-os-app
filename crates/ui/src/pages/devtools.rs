@@ -31,6 +31,7 @@ fn tile(kind: Kind) -> egui::Color32 {
         Kind::Conda => theme::TILES[4],
         Kind::Android => theme::TILES[1],
         Kind::Simulator => theme::TILES[5],
+        Kind::DotNet => theme::TILES[6],
     }
 }
 
@@ -55,7 +56,7 @@ impl State {
         match jobs::finished(&mut self.remove_job, &ctx) {
             Some(Ok(Response::DevtoolRemoved(done))) => {
                 shared.info(trf(
-                    "{name} was removed: {size} freed",
+                    done.message,
                     &[("name", &done.name), ("size", &bytes(done.bytes))],
                 ));
                 self.job = Some(Job::start(&ctx, &shared.engine, Request::DevtoolsList));
@@ -131,7 +132,7 @@ impl State {
         }
         if let Some(version) = &self.confirm {
             let body = trf(
-                "Its own tool removes it: {size} freed. It can be installed again with the same tool.",
+                version.kind.consequence(),
                 &[("size", &bytes(version.bytes))],
             );
             match widgets::confirm(

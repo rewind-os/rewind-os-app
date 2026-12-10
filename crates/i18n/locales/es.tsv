@@ -1432,9 +1432,9 @@ Versions not in use	Versiones sin usar
 Not in use	Sin usar
 Its own tool removes it: {size} freed. It can be installed again with the same tool.	Lo quita su propia herramienta: se liberan {size}. Se puede volver a instalar con la misma herramienta.
 {n} versions not in use	{n} versiones sin usar
-Rust toolchains, Node.js and Python versions, conda environments, Android system images and Xcode simulators next to what is in use. Each is removed with its own tool and can be installed again with it; what each tool uses now is never offered.	Toolchains de Rust, versiones de Node.js y Python, entornos de conda, imágenes de sistema de Android y simuladores de Xcode junto a lo que se usa. Cada uno se quita con su propia herramienta y se puede volver a instalar con ella; lo que cada herramienta usa ahora nunca se ofrece.
+Rust toolchains, Node.js and Python versions, conda environments, Android system images, Xcode simulators and .NET SDKs next to what is in use. Each is removed with its own tool and can be installed again with it; what each tool uses now is never offered, and a .NET SDK only when a newer patch of it is there.	Toolchains de Rust, versiones de Node.js y Python, entornos de conda, imágenes de sistema de Android, simuladores de Xcode y SDK de .NET junto a lo que está en uso. Cada uno se quita con su propia herramienta y se puede volver a instalar con ella; lo que usa ahora cada herramienta nunca se ofrece, y un SDK de .NET solo cuando hay un parche más nuevo de él.
 This is what the tool uses now.	Es lo que la herramienta usa ahora.
-List the Rust toolchains, Node.js (nvm) and Python (pyenv) versions, conda environments, Android system images and Xcode simulators without their runtime, with what each takes	Lista las toolchains de Rust, las versiones de Node.js (nvm) y Python (pyenv), los entornos de conda, las imágenes de sistema de Android y los simuladores de Xcode sin su runtime, con lo que ocupa cada uno
+List the Rust toolchains, Node.js (nvm) and Python (pyenv) versions, conda environments, Android system images, Xcode simulators without their runtime and .NET SDKs a newer patch replaces, with what each takes	Lista las toolchains de Rust, las versiones de Node.js (nvm) y Python (pyenv), los entornos de conda, las imágenes de sistema de Android, los simuladores de Xcode sin su runtime y los SDK de .NET que reemplaza un parche más nuevo, con lo que ocupa cada uno
 Remove a version of a developer tool with the tool's own command (never what is in use)	Quita una versión de una herramienta de desarrollo con el propio comando de la herramienta (nunca lo que se usa)
 Older toolchains, environments, emulator images and simulators next to what is in use	Toolchains, entornos, imágenes de emulador y simuladores antiguos junto a lo que se usa
 No other versions of rustup, nvm, pyenv, conda, the Android SDK or Xcode were found on this computer.	No se encontraron otras versiones de rustup, nvm, pyenv, conda, el SDK de Android ni Xcode en este equipo.
@@ -1514,3 +1514,8 @@ Export…	Exportar…
 Saves what Rewind OS did, and what it freed, as an HTML page or a CSV table.	Guarda lo que hizo Rewind OS y lo que liberó como página HTML o tabla CSV.
 Rewind OS activity	Actividad de Rewind OS
 Report (HTML/CSV)	Informe (HTML/CSV)
+.NET SDK	SDK de .NET
+Its uninstaller starts and removes it ({size}). A newer patch of the same SDK stays, and builds what this one built.	Se inicia su desinstalador y lo quita ({size}). Se queda un parche más nuevo del mismo SDK, que compila lo mismo que este.
+It moves to the recycle bin ({size}). A newer patch of the same SDK stays, and builds what this one built.	Se mueve a la papelera ({size}). Se queda un parche más nuevo del mismo SDK, que compila lo mismo que este.
+The uninstaller of {name} was started; it frees {size} when it finishes.	Se inició el desinstalador de {name}; libera {size} cuando termine.
+{name} was moved to the recycle bin: {size} freed when the recycle bin is emptied.	{name} se movió a la papelera: se liberan {size} al vaciarla.

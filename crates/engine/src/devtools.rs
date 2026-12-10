@@ -22,6 +22,7 @@ pub enum Kind {
     Conda,
     Android,
     Simulator,
+    DotNet,
 }
 
 impl Kind {
@@ -34,6 +35,7 @@ impl Kind {
             Kind::Conda => "conda environment",
             Kind::Android => "Android system image",
             Kind::Simulator => "Xcode simulator without its runtime",
+            Kind::DotNet => ".NET SDK",
         }
     }
 
@@ -45,6 +47,23 @@ impl Kind {
             Kind::Conda => "conda",
             Kind::Android => "android",
             Kind::Simulator => "simulator",
+            Kind::DotNet => "dotnet",
+        }
+    }
+
+    /// What removing a version does, with `{size}` (English; translate with
+    /// `rewind_os_i18n::trf`).
+    pub fn consequence(self) -> &'static str {
+        match self {
+            Kind::DotNet if Os::current() == Os::Windows => {
+                "Its uninstaller starts and removes it ({size}). A newer patch of the same SDK stays, and builds what this one built."
+            }
+            Kind::DotNet => {
+                "It moves to the recycle bin ({size}). A newer patch of the same SDK stays, and builds what this one built."
+            }
+            _ => {
+                "Its own tool removes it: {size} freed. It can be installed again with the same tool."
+            }
         }
     }
 }
@@ -74,10 +93,20 @@ pub struct Report {
 pub struct Removed {
     pub name: String,
     pub bytes: u64,
+    /// What happened, with `{name}` and `{size}` (English; translate with
+    /// `rewind_os_i18n::trf`).
+    pub message: &'static str,
 }
 
+/// English messages; translate with `rewind_os_i18n::trf`.
+pub const REMOVED: &str = "{name} was removed: {size} freed";
+pub const UNINSTALLER_STARTED: &str =
+    "The uninstaller of {name} was started; it frees {size} when it finishes.";
+pub const TRASHED: &str =
+    "{name} was moved to the recycle bin: {size} freed when the recycle bin is emptied.";
+
 /// What the tool's versions are, for every front end (English; translate with `rewind_os_i18n::tr`).
-pub const ABOUT: &str = "Rust toolchains, Node.js and Python versions, conda environments, Android system images and Xcode simulators next to what is in use. Each is removed with its own tool and can be installed again with it; what each tool uses now is never offered.";
+pub const ABOUT: &str = "Rust toolchains, Node.js and Python versions, conda environments, Android system images, Xcode simulators and .NET SDKs next to what is in use. Each is removed with its own tool and can be installed again with it; what each tool uses now is never offered, and a .NET SDK only when a newer patch of it is there.";
 pub const IN_USE: &str = "This is what the tool uses now.";
 pub const STILL_THERE: &str = "The tool finished, but the version's folder is still there.";
 
@@ -171,6 +200,59 @@ pub fn pyenv_global(text: &str) -> Vec<String> {
         .filter(|line| !line.is_empty() && !line.starts_with('#') && *line != "system")
         .map(str::to_owned)
         .collect()
+}
+
+/// The SDKs `dotnet --list-sdks` lists (`8.0.404 [C:\Program Files\dotnet\sdk]`), each with
+/// its folder.
+pub fn dotnet_sdks(stdout: &str) -> Vec<(String, PathBuf)> {
+    stdout
+        .lines()
+        .filter_map(|line| {
+            let (version, rest) = line.trim().split_once(' ')?;
+            let dir = rest.trim().strip_prefix('[')?.strip_suffix(']')?;
+            let plain = version
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || ".-".contains(c));
+            (plain && !version.is_empty())
+                .then(|| (version.to_owned(), PathBuf::from(dir).join(version)))
+        })
+        .collect()
+}
+
+/// The SDKs a newer patch of the same feature band replaces (8.0.100 when 8.0.404 is there):
+/// a project's `global.json` rolls forward to the newest patch of its band, so it builds as
+/// before. The newest of each band, and previews, are kept.
+pub fn superseded(versions: &[String]) -> Vec<String> {
+    // Major, minor and feature band (the hundreds of the patch), then the patch.
+    let parse = |v: &str| -> Option<((u64, u64, u64), u64)> {
+        if v.contains('-') {
+            return None;
+        }
+        let mut parts = v.split('.').map(|p| p.parse::<u64>().ok());
+        let (major, minor, patch) = (parts.next()??, parts.next()??, parts.next()??);
+        Some(((major, minor, patch / 100), patch))
+    };
+    versions
+        .iter()
+        .filter(|v| {
+            parse(v).is_some_and(|(band, patch)| {
+                versions
+                    .iter()
+                    .filter_map(|o| parse(o))
+                    .any(|(other, newer)| other == band && newer > patch)
+            })
+        })
+        .cloned()
+        .collect()
+}
+
+/// Whether an uninstall entry is the one of the .NET SDK `version` (`Microsoft .NET SDK 8.0.404
+/// (x64)`).
+pub fn is_dotnet_sdk_entry(display_name: &str, version: &str) -> bool {
+    display_name
+        .strip_prefix("Microsoft .NET SDK ")
+        .and_then(|rest| rest.split_whitespace().next())
+        .is_some_and(|v| v == version)
 }
 
 fn env_dir(name: &str) -> Option<PathBuf> {
@@ -443,11 +525,60 @@ fn simulators() -> Vec<Candidate> {
         .collect()
 }
 
-fn candidates() -> Vec<Candidate> {
-    [rustup(), nvm(), pyenv(), conda(), android(), simulators()]
-        .into_iter()
-        .flatten()
+fn dotnet() -> Vec<Candidate> {
+    let Some(listed) = process::run("dotnet", &["--list-sdks"])
+        .ok()
+        .filter(process::Finished::success)
+    else {
+        return Vec::new();
+    };
+    // Without the SDK dotnet uses now, nothing can be said to be unused.
+    let Some(current) = process::run("dotnet", &["--version"])
+        .ok()
+        .filter(process::Finished::success)
+        .map(|done| done.stdout.trim().to_owned())
+        .filter(|v| !v.is_empty())
+    else {
+        return Vec::new();
+    };
+    let sdks = dotnet_sdks(&listed.stdout);
+    let names: Vec<String> = sdks.iter().map(|(v, _)| v.clone()).collect();
+    let old = superseded(&names);
+    let home = Known::Home.path();
+    sdks.into_iter()
+        .filter(|(_, path)| {
+            let Some(root) = path.parent() else {
+                return false;
+            };
+            if !safety::is_tool_version(root, path) {
+                return false;
+            }
+            // Outside Windows, only an installation of the person's own (dotnet-install in the
+            // home folder); a system one belongs to the package manager.
+            Os::current() == Os::Windows || home.as_ref().is_some_and(|h| path.starts_with(h))
+        })
+        .map(|(name, path)| Candidate {
+            kind: Kind::DotNet,
+            in_use: name == current || !old.contains(&name),
+            name,
+            path,
+        })
         .collect()
+}
+
+fn candidates() -> Vec<Candidate> {
+    [
+        rustup(),
+        nvm(),
+        pyenv(),
+        conda(),
+        android(),
+        simulators(),
+        dotnet(),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 fn id_of(candidate: &Candidate) -> String {
@@ -595,6 +726,36 @@ pub fn remove(id: &str, task: &Task) -> Result<Removed> {
             let udid = name.split(' ').next().unwrap_or("");
             process::run_checked("xcrun", &["simctl", "delete", udid])?;
         }
+        Kind::DotNet if Os::current() == Os::Windows => {
+            // The SDK's own uninstaller (Windows' Programs list); it shows its own window.
+            let command = crate::programs::sources()
+                .into_iter()
+                .flat_map(|(hive, base, tag)| {
+                    rewind_os_platform::registry::subkeys(hive, base)
+                        .into_iter()
+                        .filter_map(move |sub| crate::programs::read(hive, base, tag, &sub))
+                })
+                .find(|p| is_dotnet_sdk_entry(&p.name, &name))
+                .and_then(|p| p.uninstall_command)
+                .ok_or_else(|| EngineError::NotFound(format!(".NET SDK {name}")))?;
+            crate::programs::launch(&command)?;
+            return Ok(Removed {
+                name: shown,
+                bytes: version.bytes,
+                message: UNINSTALLER_STARTED,
+            });
+        }
+        Kind::DotNet => {
+            let moved = crate::trash(std::slice::from_ref(&path), task);
+            if let Some(why) = moved.into_iter().find_map(|r| r.error) {
+                return Err(EngineError::NotFound(format!("{path_text}: {why}")));
+            }
+            return Ok(Removed {
+                name: shown,
+                bytes: version.bytes,
+                message: TRASHED,
+            });
+        }
     }
     if path.exists() {
         return Err(EngineError::Refused(STILL_THERE));
@@ -602,12 +763,51 @@ pub fn remove(id: &str, task: &Task) -> Result<Removed> {
     Ok(Removed {
         name: shown,
         bytes: version.bytes,
+        message: REMOVED,
     })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dotnet_sdk_is_offered_only_when_a_newer_patch_of_its_band_is_there() {
+        let listed = "6.0.428 [C:\\Program Files\\dotnet\\sdk]\n8.0.100 [C:\\Program Files\\dotnet\\sdk]\n8.0.404 [C:\\Program Files\\dotnet\\sdk]\n8.0.204 [/home/me/.dotnet/sdk]\n9.0.100-rc.2.24474.11 [/home/me/.dotnet/sdk]\n";
+        let sdks = dotnet_sdks(listed);
+        assert_eq!(sdks.len(), 5);
+        assert!(
+            sdks.iter()
+                .any(|(v, p)| v == "8.0.204" && p.ends_with("8.0.204"))
+        );
+        let names: Vec<String> = sdks.into_iter().map(|(v, _)| v).collect();
+        // 8.0.4xx and 8.0.2xx are other bands: only a newer patch of the same band (8.0.1xx)
+        // replaces 8.0.100.
+        let more: Vec<String> = names
+            .iter()
+            .cloned()
+            .chain(["8.0.110".to_owned()])
+            .collect();
+        assert_eq!(superseded(&more), ["8.0.100"]);
+        // The only SDK of a band, the newest of each and previews always stay.
+        assert!(superseded(&names).is_empty());
+    }
+
+    #[test]
+    fn only_the_uninstall_entry_of_that_very_sdk_is_taken() {
+        assert!(is_dotnet_sdk_entry(
+            "Microsoft .NET SDK 8.0.100 (x64)",
+            "8.0.100"
+        ));
+        assert!(!is_dotnet_sdk_entry(
+            "Microsoft .NET SDK 8.0.100 (x64)",
+            "8.0.10"
+        ));
+        assert!(!is_dotnet_sdk_entry(
+            "Microsoft .NET Runtime - 8.0.10 (x64)",
+            "8.0.10"
+        ));
+    }
 
     #[test]
     fn nvm_aliases_stand_for_the_newest_matching_installed_version() {

@@ -111,7 +111,8 @@ enum Command {
         yes: bool,
     },
     /// Older Rust toolchains, Node.js (nvm) and Python (pyenv) versions, conda environments,
-    /// Android system images and Xcode simulators without their runtime.
+    /// Android system images, Xcode simulators without their runtime and .NET SDKs a newer patch
+    /// replaces.
     Devtools {
         /// Remove the version with this id (from `devtools`), with the tool's own command.
         #[arg(long, value_name = "ID")]
@@ -1819,7 +1820,7 @@ fn print_human(response: &Response, top: usize) {
             println!(
                 "{}",
                 trf(
-                    "{name} was removed: {size} freed",
+                    done.message,
                     &[("name", &done.name), ("size", &bytes(done.bytes))]
                 )
             );

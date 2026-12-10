@@ -1,5 +1,5 @@
 //! Older versions of developer tools: Rust toolchains, Node.js versions of nvm, Python versions
-//! of pyenv, conda environments, Android system images and Xcode simulators. Removing one asks
+//! of pyenv, conda environments, Android system images, Xcode simulators and .NET SDKs. Removing one asks
 //! first and runs the tool's own command; what is in use is shown and never offered.
 
 use crate::app::Effect;
@@ -102,7 +102,7 @@ impl State {
             (Purpose::DevtoolRemove, Ok(Response::DevtoolRemoved(done))) => {
                 self.note = Some((
                     trf(
-                        "{name} was removed: {size} freed",
+                        done.message,
                         &[("name", &done.name), ("size", &bytes(done.bytes))],
                     ),
                     false,
@@ -197,7 +197,7 @@ impl State {
         }
         if let Some(version) = &self.asking {
             let body = trf(
-                "Its own tool removes it: {size} freed. It can be installed again with the same tool.",
+                version.kind.consequence(),
                 &[("size", &bytes(version.bytes))],
             );
             dialog::confirm(

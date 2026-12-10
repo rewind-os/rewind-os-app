@@ -61,8 +61,10 @@ large forgotten files and programs that start with the system for no reason.
   and what removing it gives back (files shared between models counted once), removed one at a
   time after asking.
 - **SDKs and toolchains**: Rust toolchains, Node.js versions of nvm, Python versions of pyenv, conda
-  environments, Android system images and Xcode simulators without their runtime, next to what is in use, what each takes, each removed with the tool's own command after asking; the
-  version in use is never offered.
+  environments, Android system images, Xcode simulators without their runtime and .NET SDKs a
+  newer patch replaces, next to what is in use, what each takes, each removed with the tool's own
+  command after asking (a .NET SDK with its own uninstaller on Windows, to the Trash from a
+  dotnet-install folder elsewhere); the version in use is never offered.
 - **Virtual machines** of VirtualBox, VMware, Hyper-V (Windows) and the Android emulator: what
   each one's disks take and when it was last used, with its folder. A machine is deleted from its
   own program, which also removes its snapshots.

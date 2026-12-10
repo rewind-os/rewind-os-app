@@ -54,6 +54,9 @@ large forgotten files and programs that start with the system for no reason.
 - **AI models**: the models downloaded with Ollama or into Hugging Face's cache, what each takes
   and what removing it gives back (files shared between models counted once), removed one at a
   time after asking.
+- **Developer tools**: Rust toolchains, Node.js versions of nvm and Python versions of pyenv next
+  to the one in use, what each takes, each removed with the tool's own command after asking; the
+  version in use is never offered.
 - **OneDrive** (Windows): files you have not opened or changed in six months, kept on this
   computer, made online-only after asking. They stay in OneDrive and download again when opened;
   files you keep on this device are never offered.
@@ -114,6 +117,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | Installed programs | ✓ (and Store apps) | ✓ (APT, RPM, pacman, Flatpak, Snap) | ✓ (apps, to the Trash) |
 | When each program was last opened | ✓ | ✓ (GNOME) | ✓ (Spotlight) |
 | Games (Steam), AI models (Ollama, Hugging Face) | ✓ | ✓ | ✓ |
+| Developer tools: older Rust toolchains, Node.js (nvm) and Python (pyenv) versions | ✓ (rustup, nvm-windows) | ✓ | ✓ |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |
 | OneDrive files made online-only | ✓ | — | — |
 | Make Windows lighter | ✓ | — | — |

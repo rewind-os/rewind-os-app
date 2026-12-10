@@ -447,3 +447,19 @@ fn only_files_inside_a_onedrive_folder_can_be_made_online_only() {
     assert!(!inside("/users/me/OneDrive/../Documents/cv.pdf"));
     assert!(!inside("/users/me/Documents/cv.pdf"));
 }
+
+#[test]
+fn only_a_version_folder_right_inside_a_tool_s_versions_is_offered() {
+    let versions = std::path::Path::new("/home/me/.rustup/toolchains");
+    let offered =
+        |p: &str| rewind_os_engine::safety::is_tool_version(versions, std::path::Path::new(p));
+    assert!(offered(
+        "/home/me/.rustup/toolchains/nightly-x86_64-unknown-linux-gnu"
+    ));
+    // The folder itself, something deeper, a hidden one, a way out and another folder.
+    assert!(!offered("/home/me/.rustup/toolchains"));
+    assert!(!offered("/home/me/.rustup/toolchains/stable/lib"));
+    assert!(!offered("/home/me/.rustup/toolchains/.tmp"));
+    assert!(!offered("/home/me/.rustup/toolchains/../settings.toml"));
+    assert!(!offered("/home/me/.cargo/bin"));
+}

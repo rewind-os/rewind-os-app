@@ -1,7 +1,7 @@
 //! Hooks for checking the interface without a person at the screen. Only active when the
 //! environment asks for them:
 //!
-//! - `REWIND_OS_PAGE=<overview|analyzer|duplicates|cleanup|leftovers|buildfolders|virtualdisks|models|onedrive|programs|games|startup|lighten|maintenance|disks|processes>`
+//! - `REWIND_OS_PAGE=<overview|analyzer|duplicates|cleanup|leftovers|buildfolders|virtualdisks|models|devtools|onedrive|programs|games|startup|lighten|maintenance|disks|processes>`
 //!   opens that page first.
 //! - `REWIND_OS_SIZE=<width>x<height>` opens the window at that size (at least the smallest the
 //!   app allows), without restoring or keeping the size it was last closed with.

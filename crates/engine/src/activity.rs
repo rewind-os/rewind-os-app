@@ -67,6 +67,7 @@ pub fn label(tool: &str) -> &'static str {
         "programs.uninstall" => "Uninstalled a program",
         "games.uninstall" => "Asked Steam to uninstall a game",
         "models.remove" => "Removed an AI model",
+        "devtools.remove" => "Removed a version of a developer tool",
         "apps.remove" => "Removed preinstalled apps",
         "startup.set" => "Changed a startup program",
         "tweaks.set" => "Changed a Windows setting",
@@ -120,6 +121,7 @@ pub fn freed(answer: &Value) -> Option<u64> {
         | "snaps_removed"
         | "docker_cleaned"
         | "model_removed"
+        | "devtool_removed"
         | "flatpak_removed"
         | "compact_os_changed"
         | "onedrive_freed"

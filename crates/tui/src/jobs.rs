@@ -30,6 +30,8 @@ pub enum Purpose {
     ModelRemove,
     OneDrive,
     OneDriveFree,
+    Devtools,
+    DevtoolRemove,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

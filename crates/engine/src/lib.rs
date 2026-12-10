@@ -8,6 +8,7 @@ pub mod battery;
 pub mod boot;
 pub mod cleanup;
 pub mod compactos;
+pub mod devtools;
 pub mod disks;
 pub mod docker;
 pub mod drivers;
@@ -280,6 +281,15 @@ pub const TOOLS: &[ToolSpec] = &[
     ToolSpec::new(
         "models.remove",
         "Remove a downloaded AI model (it is downloaded again when wanted)",
+    )
+    .changes(),
+    ToolSpec::new(
+        "devtools.list",
+        "List the Rust toolchains, Node.js versions (nvm) and Python versions (pyenv) next to the one in use, with what each takes",
+    ),
+    ToolSpec::new(
+        "devtools.remove",
+        "Remove a version of a developer tool with the tool's own command (never the one in use)",
     )
     .changes(),
     ToolSpec::new(
@@ -679,6 +689,10 @@ pub enum Request {
     /// `id` as `models.list` gives it.
     #[serde(rename = "models.remove")]
     ModelRemove { id: String },
+    #[serde(rename = "devtools.list")]
+    DevtoolsList,
+    #[serde(rename = "devtools.remove")]
+    DevtoolRemove { id: String },
     #[serde(rename = "games.list")]
     GamesList,
     /// `app_id` as `games.list` gives it.
@@ -881,6 +895,8 @@ pub enum Response {
     Games(Vec<games::Game>),
     Models(models::Report),
     ModelRemoved(models::Removed),
+    Devtools(devtools::Report),
+    DevtoolRemoved(devtools::Removed),
     Leftovers(Vec<leftovers::Leftover>),
     RegistryLeftovers(Vec<leftovers::RegistryLeftover>),
     Trashed(Vec<TrashResult>),
@@ -984,6 +1000,10 @@ impl Engine {
             Request::ProgramsMeasure => programs::measure(task).map(Response::Programs),
             Request::ModelsList => Ok(Response::Models(models::list())),
             Request::ModelRemove { id } => models::remove(&id).map(Response::ModelRemoved),
+            Request::DevtoolsList => Ok(Response::Devtools(devtools::list(task))),
+            Request::DevtoolRemove { id } => {
+                devtools::remove(&id, task).map(Response::DevtoolRemoved)
+            }
             Request::GamesList => Ok(Response::Games(games::list())),
             Request::GameUninstall { app_id } => games::uninstall(app_id).map(Response::Done),
             Request::ProgramUninstall { key } => {
@@ -1165,6 +1185,8 @@ impl Request {
             Request::ProgramsMeasure => "programs.measure",
             Request::ModelsList => "models.list",
             Request::ModelRemove { .. } => "models.remove",
+            Request::DevtoolsList => "devtools.list",
+            Request::DevtoolRemove { .. } => "devtools.remove",
             Request::GamesList => "games.list",
             Request::GameUninstall { .. } => "games.uninstall",
             Request::ProgramUninstall { .. } => "programs.uninstall",

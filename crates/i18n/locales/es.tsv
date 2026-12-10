@@ -1417,3 +1417,18 @@ Reserved storage is off; Windows gives the space back as its updates no longer n
 Reserved storage	Almacenamiento reservado
 Turn reserved storage off?	¿Desactivar el almacenamiento reservado?
 Turn reserved storage on?	¿Activar el almacenamiento reservado?
+Rust (rustup)	Rust (rustup)
+Node.js (nvm)	Node.js (nvm)
+Python (pyenv)	Python (pyenv)
+Rust toolchains, Node.js and Python versions installed next to the one in use. Each is removed with its own tool and can be installed again with it; the version each tool uses now is never offered.	Toolchains de Rust y versiones de Node.js y Python instaladas junto a la que se usa. Cada una se quita con su propia herramienta y se puede volver a instalar con ella; la versión que cada herramienta usa ahora nunca se ofrece.
+This is the version the tool uses now.	Es la versión que la herramienta usa ahora.
+The tool finished, but the version's folder is still there.	La herramienta terminó, pero la carpeta de la versión sigue ahí.
+List the Rust toolchains, Node.js versions (nvm) and Python versions (pyenv) next to the one in use, with what each takes	Lista las toolchains de Rust, las versiones de Node.js (nvm) y las de Python (pyenv) junto a la que se usa, con lo que ocupa cada una
+Remove a version of a developer tool with the tool's own command (never the one in use)	Quita una versión de una herramienta de desarrollo con el propio comando de la herramienta (nunca la que se usa)
+Removed a version of a developer tool	Quitó una versión de una herramienta de desarrollo
+Older Rust, Node.js and Python versions next to the one in use	Versiones antiguas de Rust, Node.js y Python junto a la que se usa
+No versions of rustup, nvm or pyenv were found on this computer.	No se encontraron versiones de rustup, nvm ni pyenv en este equipo.
+Versions not in use	Versiones sin usar
+Not in use	Sin usar
+{tool} removes it: {size} freed. It can be installed again with the same tool.	{tool} la quita: se liberan {size}. Se puede volver a instalar con la misma herramienta.
+{n} versions not in use	{n} versiones sin usar

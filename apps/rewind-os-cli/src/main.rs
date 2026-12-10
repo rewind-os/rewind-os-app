@@ -107,6 +107,15 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Older Rust toolchains, Node.js versions (nvm) and Python versions (pyenv) next to the
+    /// one in use.
+    Devtools {
+        /// Remove the version with this id (from `devtools`), with the tool's own command.
+        #[arg(long, value_name = "ID")]
+        remove: Option<String>,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Games installed with Steam: what each takes and when it was last played.
     Games {
         /// Least recently played first, instead of largest first.
@@ -1012,6 +1021,14 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             Request::ModelRemove { id }
         }
         Command::Models { remove: None, .. } => Request::ModelsList,
+        Command::Devtools {
+            remove: Some(id),
+            yes,
+        } => {
+            confirm(yes)?;
+            Request::DevtoolRemove { id }
+        }
+        Command::Devtools { remove: None, .. } => Request::DevtoolsList,
         Command::Games {
             uninstall: Some(app_id),
             yes,
@@ -1567,6 +1584,42 @@ fn print_human(response: &Response, top: usize) {
             for (path, why) in &done.failed {
                 println!("{}", paint::warn(format!("{}: {why}", path.display())));
             }
+        }
+        Response::Devtools(report) => {
+            if report.versions.is_empty() {
+                println!(
+                    "{}",
+                    tr("No versions of rustup, nvm or pyenv were found on this computer.")
+                );
+                return;
+            }
+            for v in &report.versions {
+                let note = if v.in_use {
+                    format!("  {}", paint::good(tr("In use")))
+                } else {
+                    format!("  ({})", v.id)
+                };
+                println!(
+                    "{}  {:<15} {}{note}",
+                    paint::size(format!("{:>10}", bytes(v.bytes))),
+                    tr(v.kind.label()),
+                    v.name,
+                );
+            }
+            println!(
+                "\n{}: {}",
+                paint::heading(tr("Not in use")),
+                paint::size(bytes(report.removable))
+            );
+        }
+        Response::DevtoolRemoved(done) => {
+            println!(
+                "{}",
+                trf(
+                    "{name} was removed: {size} freed",
+                    &[("name", &done.name), ("size", &bytes(done.bytes))]
+                )
+            );
         }
         Response::Games(games) => {
             if games.is_empty() {

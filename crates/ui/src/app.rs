@@ -22,6 +22,7 @@ pub enum Page {
     BuildFolders,
     VirtualDisks,
     Models,
+    DevTools,
     OneDrive,
     Programs,
     Games,
@@ -55,6 +56,7 @@ impl Group {
                 Page::BuildFolders,
                 Page::VirtualDisks,
                 Page::Models,
+                Page::DevTools,
                 Page::OneDrive,
             ],
             Group::Programs => &[Page::Programs, Page::Games, Page::Startup, Page::Processes],
@@ -116,7 +118,7 @@ impl Group {
 }
 
 impl Page {
-    const ALL: [Page; 16] = [
+    const ALL: [Page; 17] = [
         Page::Overview,
         Page::Analyzer,
         Page::Duplicates,
@@ -125,6 +127,7 @@ impl Page {
         Page::BuildFolders,
         Page::VirtualDisks,
         Page::Models,
+        Page::DevTools,
         Page::OneDrive,
         Page::Programs,
         Page::Games,
@@ -146,6 +149,7 @@ impl Page {
             Page::BuildFolders => &["dev.find"],
             Page::VirtualDisks => &["vdisk.list"],
             Page::Models => &["models.list"],
+            Page::DevTools => &["devtools.list"],
             Page::OneDrive => &["onedrive.list"],
             Page::Programs => &["programs.list"],
             Page::Games => &["games.list"],
@@ -189,6 +193,7 @@ impl Page {
             Page::BuildFolders => "Build folders",
             Page::VirtualDisks => "Virtual disks",
             Page::Models => "AI models",
+            Page::DevTools => "Developer tools",
             Page::OneDrive => "OneDrive",
             Page::Programs => "Installed programs",
             Page::Games => "Games",
@@ -212,6 +217,7 @@ impl Page {
             Page::BuildFolders => Glyph::BuildFolders,
             Page::VirtualDisks => Glyph::Stack,
             Page::Models => Glyph::Download,
+            Page::DevTools => Glyph::Code,
             Page::OneDrive => Glyph::Cloud,
             Page::Programs => Glyph::Programs,
             Page::Games => Glyph::Games,
@@ -235,6 +241,7 @@ impl Page {
             }
             Page::VirtualDisks => "WSL and Docker disks that kept space Windows can have back",
             Page::Models => "Models of Ollama and Hugging Face, and what each takes",
+            Page::DevTools => "Older Rust, Node.js and Python versions next to the one in use",
             Page::OneDrive => "OneDrive files you have not used in months, made online-only",
             Page::Programs => "Uninstall what you no longer use",
             Page::Games => "What each game takes and when you last played it",
@@ -418,6 +425,7 @@ pub struct App {
     vdisks: pages::vdisks::State,
     games: pages::games::State,
     models: pages::models::State,
+    dev_tools: pages::devtools::State,
     onedrive: pages::onedrive::State,
     programs: pages::programs::State,
     startup: pages::startup::State,
@@ -469,6 +477,7 @@ impl App {
             vdisks: Default::default(),
             games: Default::default(),
             models: Default::default(),
+            dev_tools: Default::default(),
             onedrive: Default::default(),
             programs: Default::default(),
             startup: Default::default(),
@@ -492,6 +501,7 @@ impl App {
             || self.vdisks.busy()
             || self.games.busy()
             || self.models.busy()
+            || self.dev_tools.busy()
             || self.onedrive.busy()
             || self.programs.busy()
             || self.startup.busy()
@@ -753,6 +763,7 @@ impl eframe::App for App {
                     Page::BuildFolders => self.build_folders.ui(ui, shared),
                     Page::VirtualDisks => self.vdisks.ui(ui, shared),
                     Page::Models => self.models.ui(ui, shared),
+                    Page::DevTools => self.dev_tools.ui(ui, shared),
                     Page::OneDrive => self.onedrive.ui(ui, shared),
                     Page::Programs => self.programs.ui(ui, shared),
                     Page::Games => self.games.ui(ui, shared),

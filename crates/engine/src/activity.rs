@@ -68,6 +68,7 @@ pub fn label(tool: &str) -> &'static str {
         "games.uninstall" => "Asked Steam to uninstall a game",
         "models.remove" => "Removed an AI model",
         "devtools.remove" => "Removed a version of a developer tool",
+        "backups.remove" => "Moved device backups to the recycle bin",
         "apps.remove" => "Removed preinstalled apps",
         "startup.set" => "Changed a startup program",
         "tweaks.set" => "Changed a Windows setting",

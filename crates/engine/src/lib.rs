@@ -4,6 +4,7 @@
 
 pub mod activity;
 pub mod apps;
+pub mod backups;
 pub mod battery;
 pub mod boot;
 pub mod cleanup;
@@ -147,6 +148,7 @@ const LINUX: &[Os] = &[Os::Linux];
 const LINUX_MAC: &[Os] = &[Os::Linux, Os::MacOs];
 const WINDOWS_LINUX: &[Os] = &[Os::Windows, Os::Linux];
 const MAC: &[Os] = &[Os::MacOs];
+const WINDOWS_MAC: &[Os] = &[Os::Windows, Os::MacOs];
 
 impl ToolSpec {
     const fn new(id: &'static str, summary: &'static str) -> Self {
@@ -292,6 +294,17 @@ pub const TOOLS: &[ToolSpec] = &[
         "Remove a version of a developer tool with the tool's own command (never what is in use)",
     )
     .changes(),
+    ToolSpec::new(
+        "backups.list",
+        "List the iPhone and iPad backups of Apple Devices, iTunes or Finder: device, date and size",
+    )
+    .only(WINDOWS_MAC),
+    ToolSpec::new(
+        "backups.remove",
+        "Move the chosen iPhone and iPad backups to the recycle bin",
+    )
+    .changes()
+    .only(WINDOWS_MAC),
     ToolSpec::new(
         "games.list",
         "List the games installed with Steam: what each takes and when it was last played",
@@ -689,6 +702,10 @@ pub enum Request {
     /// `id` as `models.list` gives it.
     #[serde(rename = "models.remove")]
     ModelRemove { id: String },
+    #[serde(rename = "backups.list")]
+    BackupsList,
+    #[serde(rename = "backups.remove")]
+    BackupsRemove { paths: Vec<PathBuf> },
     #[serde(rename = "devtools.list")]
     DevtoolsList,
     #[serde(rename = "devtools.remove")]
@@ -895,6 +912,7 @@ pub enum Response {
     Games(Vec<games::Game>),
     Models(models::Report),
     ModelRemoved(models::Removed),
+    Backups(backups::Report),
     Devtools(devtools::Report),
     DevtoolRemoved(devtools::Removed),
     Leftovers(Vec<leftovers::Leftover>),
@@ -1000,6 +1018,10 @@ impl Engine {
             Request::ProgramsMeasure => programs::measure(task).map(Response::Programs),
             Request::ModelsList => Ok(Response::Models(models::list())),
             Request::ModelRemove { id } => models::remove(&id).map(Response::ModelRemoved),
+            Request::BackupsList => Ok(Response::Backups(backups::list(task))),
+            Request::BackupsRemove { paths } => {
+                backups::remove(&paths, task).map(Response::Trashed)
+            }
             Request::DevtoolsList => Ok(Response::Devtools(devtools::list(task))),
             Request::DevtoolRemove { id } => {
                 devtools::remove(&id, task).map(Response::DevtoolRemoved)
@@ -1185,6 +1207,8 @@ impl Request {
             Request::ProgramsMeasure => "programs.measure",
             Request::ModelsList => "models.list",
             Request::ModelRemove { .. } => "models.remove",
+            Request::BackupsList => "backups.list",
+            Request::BackupsRemove { .. } => "backups.remove",
             Request::DevtoolsList => "devtools.list",
             Request::DevtoolRemove { .. } => "devtools.remove",
             Request::GamesList => "games.list",

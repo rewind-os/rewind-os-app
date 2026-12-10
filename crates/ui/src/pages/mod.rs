@@ -1,4 +1,5 @@
 pub mod analyzer;
+pub mod backups;
 pub mod build_folders;
 pub mod cleanup;
 pub mod devtools;

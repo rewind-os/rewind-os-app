@@ -1437,3 +1437,20 @@ Android system image	imagen de sistema de Android
 Xcode simulator without its runtime	simulador de Xcode sin su runtime
 SDKs and toolchains	SDK y toolchains
 SDKs and toolchains	SDK y toolchains
+List the iPhone and iPad backups of Apple Devices, iTunes or Finder: device, date and size	Lista las copias de seguridad de iPhone y iPad de Dispositivos Apple, iTunes o Finder: dispositivo, fecha y tamaño
+Move the chosen iPhone and iPad backups to the recycle bin	Mueve a la papelera las copias de seguridad de iPhone y iPad elegidas
+Moved device backups to the recycle bin	Movió copias de seguridad de dispositivos a la papelera
+Backups of iPhones and iPads made with Apple Devices, iTunes or Finder. Each has the whole device, so old ones and those of devices you no longer have can take many gigabytes. Removing one moves it to the recycle bin.	Copias de seguridad de iPhone y iPad hechas con Dispositivos Apple, iTunes o Finder. Cada una guarda el dispositivo entero, así que las antiguas y las de dispositivos que ya no tienes pueden ocupar muchos gigabytes. Quitar una la mueve a la papelera.
+Some backups could not be read. On macOS, give Rewind OS Full Disk Access in System Settings → Privacy & Security.	No se pudieron leer algunas copias. En macOS, da a Rewind OS acceso total al disco en Ajustes del Sistema → Privacidad y seguridad.
+Not a device backup folder.	No es una carpeta de copia de seguridad de un dispositivo.
+Device backups	Copias de dispositivos
+iPhone and iPad backups, with their device, date and size	Copias de seguridad de iPhone y iPad, con su dispositivo, fecha y tamaño
+iOS {version}	iOS {version}
+No iPhone or iPad backups were found on this computer.	No se encontraron copias de seguridad de iPhone ni iPad en este equipo.
+Newest of this device	La más reciente del dispositivo
+This is the newest backup of {device}: without it, the device cannot be restored from this computer. It moves to the recycle bin ({size}).	Es la copia más reciente de {device}: sin ella, el dispositivo no se puede restaurar desde este equipo. Se mueve a la papelera ({size}).
+A newer backup of {device} stays. This one moves to the recycle bin ({size}).	Se queda una copia más reciente de {device}. Esta se mueve a la papelera ({size}).
+Move the backup of {device} to the recycle bin?	¿Mover la copia de {device} a la papelera?
+Backups	Copias de seguridad
+{n} backups	{n} copias de seguridad
+Largest backup	La copia más grande

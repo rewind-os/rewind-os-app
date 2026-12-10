@@ -116,6 +116,14 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// iPhone and iPad backups of Apple Devices, iTunes or Finder: device, date and size.
+    Backups {
+        /// Move the backup in this folder to the recycle bin (from `backups`); can be repeated.
+        #[arg(long, value_name = "PATH")]
+        remove: Vec<PathBuf>,
+        #[arg(long)]
+        yes: bool,
+    },
     /// Games installed with Steam: what each takes and when it was last played.
     Games {
         /// Least recently played first, instead of largest first.
@@ -577,6 +585,7 @@ const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
     ("snaps", "snaps.list"),
     ("flatpak", "flatpak.list"),
     ("onedrive", "onedrive.list"),
+    ("backups", "backups.list"),
     ("upgrade", "upgrade.report"),
     ("snapshots", "snapshots.list"),
     ("restore", "restore.list"),
@@ -1029,6 +1038,14 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
             Request::DevtoolRemove { id }
         }
         Command::Devtools { remove: None, .. } => Request::DevtoolsList,
+        Command::Backups { remove, yes } => {
+            if remove.is_empty() {
+                Request::BackupsList
+            } else {
+                confirm(yes)?;
+                Request::BackupsRemove { paths: remove }
+            }
+        }
         Command::Games {
             uninstall: Some(app_id),
             yes,
@@ -1584,6 +1601,51 @@ fn print_human(response: &Response, top: usize) {
             for (path, why) in &done.failed {
                 println!("{}", paint::warn(format!("{}: {why}", path.display())));
             }
+        }
+        Response::Backups(report) => {
+            for path in &report.unreadable {
+                eprintln!(
+                    "{}",
+                    paint::warn(format!(
+                        "{}: {}",
+                        path.display(),
+                        tr(rewind_os_engine::backups::UNREADABLE)
+                    ))
+                );
+            }
+            if report.backups.is_empty() {
+                println!(
+                    "{}",
+                    tr("No iPhone or iPad backups were found on this computer.")
+                );
+                return;
+            }
+            for b in &report.backups {
+                let date = b
+                    .date
+                    .map(rewind_os_engine::format::local_date)
+                    .unwrap_or_default();
+                let newest = if b.newest {
+                    format!("  {}", paint::good(tr("Newest of this device")))
+                } else {
+                    String::new()
+                };
+                println!(
+                    "{}  {date:<10}  {}  {}{newest}",
+                    paint::size(format!("{:>10}", bytes(b.bytes))),
+                    b.device,
+                    b.version
+                        .as_deref()
+                        .map(|v| trf("iOS {version}", &[("version", v)]))
+                        .unwrap_or_default(),
+                );
+                println!("            {}", b.path.display());
+            }
+            println!(
+                "\n{}: {}",
+                paint::heading(tr("Space they take")),
+                paint::size(bytes(report.bytes))
+            );
         }
         Response::Devtools(report) => {
             if report.versions.is_empty() {

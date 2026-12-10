@@ -4,7 +4,7 @@
 
 use crate::jobs::{Jobs, Purpose};
 use crate::{
-    build_folders, cleanup, devtools, duplicates, games, health, home, leftovers, lighten,
+    backups, build_folders, cleanup, devtools, duplicates, games, health, home, leftovers, lighten,
     maintenance, models, onedrive, processes, programs, scan, speed, startup, style, vdisks,
 };
 use ratatui::Frame;
@@ -45,10 +45,11 @@ pub enum View {
     Vdisks,
     OneDrive,
     Devtools,
+    Backups,
 }
 
 impl View {
-    pub const ALL: [View; 18] = [
+    pub const ALL: [View; 19] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -68,6 +69,7 @@ impl View {
         View::Models,
         View::OneDrive,
         View::Devtools,
+        View::Backups,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -79,6 +81,7 @@ impl View {
             View::Windows => tool("tweaks.list"),
             View::Vdisks => tool("vdisk.list"),
             View::OneDrive => tool("onedrive.list"),
+            View::Backups => tool("backups.list"),
             _ => true,
         }
     }
@@ -108,6 +111,7 @@ impl View {
             View::Vdisks => tr("Virtual disks"),
             View::OneDrive => "OneDrive",
             View::Devtools => tr("SDKs and toolchains"),
+            View::Backups => tr("Device backups"),
         }
     }
 
@@ -135,6 +139,7 @@ impl View {
             View::Windows => &["windows", "lighten", "tweaks", "apps"],
             View::Vdisks => &["vdisks", "virtual", "wsl", "docker"],
             View::OneDrive => &["onedrive", "cloud"],
+            View::Backups => &["backups", "iphone", "ipad", "itunes"],
             View::Devtools => &[
                 "devtools",
                 "toolchains",
@@ -177,6 +182,7 @@ pub struct App {
     pub models: models::State,
     pub onedrive: onedrive::State,
     pub devtools: devtools::State,
+    pub backups: backups::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -206,6 +212,7 @@ impl App {
             models: models::State::default(),
             onedrive: onedrive::State::default(),
             devtools: devtools::State::default(),
+            backups: backups::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -239,6 +246,7 @@ impl App {
             View::Models => self.models.open(),
             View::OneDrive => self.onedrive.open(),
             View::Devtools => self.devtools.open(),
+            View::Backups => self.backups.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -262,6 +270,7 @@ impl App {
             View::Models => self.models.captures_keys(),
             View::OneDrive => self.onedrive.captures_keys(),
             View::Devtools => self.devtools.captures_keys(),
+            View::Backups => self.backups.captures_keys(),
             View::Home => self.home.captures_keys(),
         }
     }
@@ -353,6 +362,7 @@ impl App {
             View::Models => self.models.key(key, jobs),
             View::OneDrive => self.onedrive.key(key, jobs),
             View::Devtools => self.devtools.key(key, jobs),
+            View::Backups => self.backups.key(key, jobs),
         }
     }
 
@@ -482,6 +492,7 @@ impl App {
             Purpose::Models | Purpose::ModelRemove => self.models.finished(purpose, outcome),
             Purpose::OneDrive | Purpose::OneDriveFree => self.onedrive.finished(purpose, outcome),
             Purpose::Devtools | Purpose::DevtoolRemove => self.devtools.finished(purpose, outcome),
+            Purpose::Backups | Purpose::BackupsRemove => self.backups.finished(purpose, outcome),
         }
     }
 
@@ -559,6 +570,7 @@ impl App {
             View::Models => self.models.draw(frame, body, jobs),
             View::OneDrive => self.onedrive.draw(frame, body, jobs),
             View::Devtools => self.devtools.draw(frame, body, jobs),
+            View::Backups => self.backups.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -594,6 +606,7 @@ impl App {
                     View::Models => self.models.hints(),
                     View::OneDrive => self.onedrive.hints(),
                     View::Devtools => self.devtools.hints(),
+                    View::Backups => self.backups.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

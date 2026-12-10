@@ -23,6 +23,7 @@ pub enum Page {
     VirtualDisks,
     Models,
     DevTools,
+    Backups,
     OneDrive,
     Programs,
     Games,
@@ -57,6 +58,7 @@ impl Group {
                 Page::VirtualDisks,
                 Page::Models,
                 Page::DevTools,
+                Page::Backups,
                 Page::OneDrive,
             ],
             Group::Programs => &[Page::Programs, Page::Games, Page::Startup, Page::Processes],
@@ -118,7 +120,7 @@ impl Group {
 }
 
 impl Page {
-    const ALL: [Page; 17] = [
+    const ALL: [Page; 18] = [
         Page::Overview,
         Page::Analyzer,
         Page::Duplicates,
@@ -128,6 +130,7 @@ impl Page {
         Page::VirtualDisks,
         Page::Models,
         Page::DevTools,
+        Page::Backups,
         Page::OneDrive,
         Page::Programs,
         Page::Games,
@@ -150,6 +153,7 @@ impl Page {
             Page::VirtualDisks => &["vdisk.list"],
             Page::Models => &["models.list"],
             Page::DevTools => &["devtools.list"],
+            Page::Backups => &["backups.list"],
             Page::OneDrive => &["onedrive.list"],
             Page::Programs => &["programs.list"],
             Page::Games => &["games.list"],
@@ -194,6 +198,7 @@ impl Page {
             Page::VirtualDisks => "Virtual disks",
             Page::Models => "AI models",
             Page::DevTools => "SDKs and toolchains",
+            Page::Backups => "Device backups",
             Page::OneDrive => "OneDrive",
             Page::Programs => "Installed programs",
             Page::Games => "Games",
@@ -218,6 +223,7 @@ impl Page {
             Page::VirtualDisks => Glyph::Stack,
             Page::Models => Glyph::Download,
             Page::DevTools => Glyph::Code,
+            Page::Backups => Glyph::Phone,
             Page::OneDrive => Glyph::Cloud,
             Page::Programs => Glyph::Programs,
             Page::Games => Glyph::Games,
@@ -241,6 +247,7 @@ impl Page {
             }
             Page::VirtualDisks => "WSL and Docker disks that kept space Windows can have back",
             Page::Models => "Models of Ollama and Hugging Face, and what each takes",
+            Page::Backups => "iPhone and iPad backups, with their device, date and size",
             Page::DevTools => {
                 "Older toolchains, environments, emulator images and simulators next to what is in use"
             }
@@ -428,6 +435,7 @@ pub struct App {
     games: pages::games::State,
     models: pages::models::State,
     dev_tools: pages::devtools::State,
+    backups: pages::backups::State,
     onedrive: pages::onedrive::State,
     programs: pages::programs::State,
     startup: pages::startup::State,
@@ -480,6 +488,7 @@ impl App {
             games: Default::default(),
             models: Default::default(),
             dev_tools: Default::default(),
+            backups: Default::default(),
             onedrive: Default::default(),
             programs: Default::default(),
             startup: Default::default(),
@@ -504,6 +513,7 @@ impl App {
             || self.games.busy()
             || self.models.busy()
             || self.dev_tools.busy()
+            || self.backups.busy()
             || self.onedrive.busy()
             || self.programs.busy()
             || self.startup.busy()
@@ -766,6 +776,7 @@ impl eframe::App for App {
                     Page::VirtualDisks => self.vdisks.ui(ui, shared),
                     Page::Models => self.models.ui(ui, shared),
                     Page::DevTools => self.dev_tools.ui(ui, shared),
+                    Page::Backups => self.backups.ui(ui, shared),
                     Page::OneDrive => self.onedrive.ui(ui, shared),
                     Page::Programs => self.programs.ui(ui, shared),
                     Page::Games => self.games.ui(ui, shared),

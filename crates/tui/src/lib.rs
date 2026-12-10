@@ -5,6 +5,7 @@
 pub mod app;
 pub mod build_folders;
 pub mod cleanup;
+pub mod devtools;
 mod dialog;
 pub mod duplicates;
 pub mod games;

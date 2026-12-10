@@ -24,6 +24,7 @@ pub enum Glyph {
     Battery,
     Games,
     Cloud,
+    Code,
 }
 
 /// Draws `glyph` centred in `rect` (any size; drawn at 16 points).
@@ -226,6 +227,12 @@ pub fn paint(painter: &Painter, rect: Rect, glyph: Glyph, color: Color32) {
             outline.extend(arc(p(11.75, 10.0), 2.5, 1.4, 2.5));
             outline.push(p(4.5, 12.5));
             line(outline);
+        }
+        Glyph::Code => {
+            // Angle brackets around a slash: </>.
+            line(vec![p(5.0, 4.5), p(1.75, 8.0), p(5.0, 11.5)]);
+            line(vec![p(11.0, 4.5), p(14.25, 8.0), p(11.0, 11.5)]);
+            line(vec![p(9.25, 3.5), p(6.75, 12.5)]);
         }
         Glyph::Maintenance => {
             painter.circle_stroke(p(8.0, 8.0), 2.5, stroke);

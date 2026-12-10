@@ -801,6 +801,33 @@ pub fn is_removable_flatpak_runtime(reference: &str) -> bool {
 }
 
 /// English reason; translate with `rewind_os_i18n::tr`.
+/// Whether `path` is one version's folder right inside a developer tool's `versions` folder
+/// (`~/.rustup/toolchains/<name>`, `~/.nvm/versions/node/<name>`), with no way out: what is
+/// offered to that tool's own uninstall command.
+pub fn is_tool_version(versions: &Path, path: &Path) -> bool {
+    !path
+        .components()
+        .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
+        && path.parent() == Some(versions)
+        && path
+            .file_name()
+            .is_some_and(|name| !name.to_string_lossy().starts_with('.'))
+}
+
+/// Whether `path` is one Android system image of the SDK at `sdk`:
+/// `<sdk>/system-images/<api>/<tag>/<abi>`, with no way out.
+pub fn is_android_image(sdk: &Path, path: &Path) -> bool {
+    !path
+        .components()
+        .any(|c| matches!(c, Component::ParentDir | Component::CurDir))
+        && path
+            .strip_prefix(sdk.join("system-images"))
+            .is_ok_and(|rest| {
+                rest.components().count() == 3
+                    && rest.components().all(|c| matches!(c, Component::Normal(_)))
+            })
+}
+
 pub const NOT_ONEDRIVE: &str = "Not a OneDrive file kept on this computer.";
 
 /// `path` is inside one of the OneDrive `folders` (not a folder itself), with no `..` that

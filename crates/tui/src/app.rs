@@ -4,8 +4,8 @@
 
 use crate::jobs::{Jobs, Purpose};
 use crate::{
-    build_folders, cleanup, duplicates, games, health, home, leftovers, lighten, maintenance,
-    models, onedrive, processes, programs, scan, speed, startup, style, vdisks,
+    build_folders, cleanup, devtools, duplicates, games, health, home, leftovers, lighten,
+    maintenance, models, onedrive, processes, programs, scan, speed, startup, style, vdisks,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -44,10 +44,11 @@ pub enum View {
     Windows,
     Vdisks,
     OneDrive,
+    Devtools,
 }
 
 impl View {
-    pub const ALL: [View; 17] = [
+    pub const ALL: [View; 18] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -66,6 +67,7 @@ impl View {
         View::Games,
         View::Models,
         View::OneDrive,
+        View::Devtools,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -105,6 +107,7 @@ impl View {
             View::Windows => "Windows",
             View::Vdisks => tr("Virtual disks"),
             View::OneDrive => "OneDrive",
+            View::Devtools => tr("SDKs and toolchains"),
         }
     }
 
@@ -132,6 +135,14 @@ impl View {
             View::Windows => &["windows", "lighten", "tweaks", "apps"],
             View::Vdisks => &["vdisks", "virtual", "wsl", "docker"],
             View::OneDrive => &["onedrive", "cloud"],
+            View::Devtools => &[
+                "devtools",
+                "toolchains",
+                "rustup",
+                "nvm",
+                "pyenv",
+                "versions",
+            ],
         };
         names.iter().any(|n| n.starts_with(&typed))
             || self.title().to_lowercase().starts_with(&typed)
@@ -165,6 +176,7 @@ pub struct App {
     pub games: games::State,
     pub models: models::State,
     pub onedrive: onedrive::State,
+    pub devtools: devtools::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -193,6 +205,7 @@ impl App {
             games: games::State::default(),
             models: models::State::default(),
             onedrive: onedrive::State::default(),
+            devtools: devtools::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -225,6 +238,7 @@ impl App {
             View::Games => self.games.open(),
             View::Models => self.models.open(),
             View::OneDrive => self.onedrive.open(),
+            View::Devtools => self.devtools.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -247,6 +261,7 @@ impl App {
             View::Games => self.games.captures_keys(),
             View::Models => self.models.captures_keys(),
             View::OneDrive => self.onedrive.captures_keys(),
+            View::Devtools => self.devtools.captures_keys(),
             View::Home => self.home.captures_keys(),
         }
     }
@@ -337,6 +352,7 @@ impl App {
             View::Games => self.games.key(key, jobs),
             View::Models => self.models.key(key, jobs),
             View::OneDrive => self.onedrive.key(key, jobs),
+            View::Devtools => self.devtools.key(key, jobs),
         }
     }
 
@@ -465,6 +481,7 @@ impl App {
             Purpose::Games | Purpose::GameUninstall => self.games.finished(purpose, outcome),
             Purpose::Models | Purpose::ModelRemove => self.models.finished(purpose, outcome),
             Purpose::OneDrive | Purpose::OneDriveFree => self.onedrive.finished(purpose, outcome),
+            Purpose::Devtools | Purpose::DevtoolRemove => self.devtools.finished(purpose, outcome),
         }
     }
 
@@ -541,6 +558,7 @@ impl App {
             View::Games => self.games.draw(frame, body, jobs),
             View::Models => self.models.draw(frame, body, jobs),
             View::OneDrive => self.onedrive.draw(frame, body, jobs),
+            View::Devtools => self.devtools.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -575,6 +593,7 @@ impl App {
                     View::Games => self.games.hints(),
                     View::Models => self.models.hints(),
                     View::OneDrive => self.onedrive.hints(),
+                    View::Devtools => self.devtools.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));

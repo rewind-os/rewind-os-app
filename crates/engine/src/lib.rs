@@ -35,6 +35,7 @@ pub mod processes;
 pub mod programs;
 pub mod projects;
 pub mod recommend;
+pub mod report;
 pub mod reservedstorage;
 pub mod restore;
 pub mod safety;
@@ -468,6 +469,10 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(WINDOWS_LINUX),
     ToolSpec::new(
+        "report.export",
+        "Write a report of a scan (largest folders and files, old files, file types) or of the activity record, as HTML or CSV",
+    ),
+    ToolSpec::new(
         "leftovers.kept",
         "The folders the person told Rewind OS to keep, which the leftovers search leaves out",
     ),
@@ -806,6 +811,15 @@ pub enum Request {
     /// `at` as `activity.list` gave it.
     #[serde(rename = "activity.undo")]
     ActivityUndo { at: chrono::DateTime<chrono::Utc> },
+    /// Writes to `out`; a file there is replaced only with `overwrite`.
+    #[serde(rename = "report.export")]
+    ReportExport {
+        source: report::Source,
+        format: report::Format,
+        out: PathBuf,
+        #[serde(default)]
+        overwrite: bool,
+    },
     #[serde(rename = "leftovers.kept")]
     LeftoversKept,
     #[serde(rename = "leftovers.keep")]
@@ -896,6 +910,7 @@ pub enum Response {
     KernelsRemoved(kernels::Removed),
     Activity(activity::Report),
     Undone(activity::Undone),
+    ReportWritten(report::Written),
     Upgrade(upgrade::Report),
     OnedriveFiles(onedrive::Report),
     OnedriveFreed(onedrive::Freed),
@@ -1009,6 +1024,9 @@ impl Engine {
                 }
                 if let Some(dir) = history::folder() {
                     tree.history = history::record(&tree, &dir, chrono::Utc::now());
+                }
+                if !tree.cancelled {
+                    report::remember(&tree);
                 }
                 Response::Scan(Arc::new(tree))
             }),
@@ -1146,6 +1164,14 @@ impl Engine {
             Request::KernelsList => kernels::list(task).map(Response::Kernels),
             Request::ActivityList => Ok(Response::Activity(activity::report())),
             Request::ActivityUndo { at } => activity::undo(at).map(Response::Undone),
+            Request::ReportExport {
+                source,
+                format,
+                out,
+                overwrite,
+            } => {
+                report::export(&source, format, &out, overwrite, task).map(Response::ReportWritten)
+            }
             Request::LeftoversKept => Ok(Response::Kept(kept::list())),
             Request::LeftoversKeep { path } => {
                 kept::keep(&path)?;
@@ -1270,6 +1296,7 @@ impl Request {
             Request::KernelsClean { .. } => "kernels.clean",
             Request::ActivityList => "activity.list",
             Request::ActivityUndo { .. } => "activity.undo",
+            Request::ReportExport { .. } => "report.export",
             Request::LeftoversKept => "leftovers.kept",
             Request::LeftoversKeep { .. } => "leftovers.keep",
             Request::LeftoversUnkeep { .. } => "leftovers.unkeep",

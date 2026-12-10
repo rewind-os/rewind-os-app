@@ -1442,7 +1442,6 @@ conda environment	entorno de conda
 Android system image	imagen de sistema de Android
 Xcode simulator without its runtime	simulador de Xcode sin su runtime
 SDKs and toolchains	SDK y toolchains
-SDKs and toolchains	SDK y toolchains
 List the iPhone and iPad backups of Apple Devices, iTunes or Finder: device, date and size	Lista las copias de seguridad de iPhone y iPad de Dispositivos Apple, iTunes o Finder: dispositivo, fecha y tamaño
 Move the chosen iPhone and iPad backups to the recycle bin	Mueve a la papelera las copias de seguridad de iPhone y iPad elegidas
 Moved device backups to the recycle bin	Movió copias de seguridad de dispositivos a la papelera
@@ -1488,3 +1487,30 @@ Similar photos: on	Fotos parecidas: sí
 Similar photos: off	Fotos parecidas: no
 Comparing photos	Comparando fotos
 Also look for JPEG and PNG photos that look alike (bursts, edited copies).	Busca también fotos JPEG y PNG que se parecen (ráfagas, copias editadas).
+Write a report of a scan (largest folders and files, old files, file types) or of the activity record, as HTML or CSV	Escribe un informe de un análisis (carpetas y archivos más grandes, archivos antiguos, tipos de archivo) o del registro de actividad, en HTML o CSV
+A file with that name is already there; choose another name.	Ya hay un archivo con ese nombre; elige otro.
+Disk report of {folder}	Informe del disco de {folder}
+Scanned {date} with Rewind OS.	Analizado el {date} con Rewind OS.
+{size} in {files} files and {folders} folders.	{size} en {files} archivos y {folders} carpetas.
+The scan was stopped before the end; sizes are lower bounds.	El análisis se detuvo antes de terminar; los tamaños son como mínimo.
+File	Archivo
+Changed	Modificado
+Type	Tipo
+No extension	Sin extensión
+When	Cuándo
+What	Qué
+Written {date} with Rewind OS.	Escrito el {date} con Rewind OS.
+Writing the report	Escribiendo el informe
+Report written to {path} ({size}).	Informe guardado en {path} ({size}).
+Name the report with .html or .csv at the end.	Pon .html o .csv al final del nombre del informe.
+Write a report of a scan or of the activity record: HTML or CSV, from OUT's extension.	Escribe un informe de un análisis o del registro de actividad: HTML o CSV, según la extensión de OUT.
+Scan PATH and write its largest folders and files, old files and file types to OUT.	Analiza PATH y escribe en OUT sus carpetas y archivos más grandes, los archivos antiguos y los tipos de archivo.
+Write what Rewind OS did, and what it freed, to OUT.	Escribe en OUT lo que hizo Rewind OS y lo que liberó.
+Replace OUT when it is already there.	Sustituye OUT si ya existe.
+Export report…	Exportar informe…
+Saves this scan's largest folders and files, old files and file types as an HTML page or a CSV table.	Guarda las carpetas y archivos más grandes de este análisis, los archivos antiguos y los tipos de archivo como página HTML o tabla CSV.
+Disk report	Informe del disco
+Export…	Exportar…
+Saves what Rewind OS did, and what it freed, as an HTML page or a CSV table.	Guarda lo que hizo Rewind OS y lo que liberó como página HTML o tabla CSV.
+Rewind OS activity	Actividad de Rewind OS
+Report (HTML/CSV)	Informe (HTML/CSV)

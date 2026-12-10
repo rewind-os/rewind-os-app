@@ -13,6 +13,7 @@ mod power;
 mod processes;
 mod projects;
 mod recommend;
+mod report;
 mod restore;
 mod safety;
 mod scan;

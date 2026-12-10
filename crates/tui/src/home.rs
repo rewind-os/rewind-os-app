@@ -79,6 +79,17 @@ impl State {
                 Vec::new()
             }
             KeyCode::Char('r') => self.load(),
+            KeyCode::Char(c @ ('x' | 'X')) => {
+                use rewind_os_engine::report::{Format, Source};
+                self.note = None;
+                let format = if c == 'x' { Format::Html } else { Format::Csv };
+                crate::scan::report(
+                    Purpose::ActivityReport,
+                    Source::Activity,
+                    "rewind-os-activity",
+                    format,
+                )
+            }
             KeyCode::Char('u') => match self.undoable() {
                 Some(at) => vec![Effect::Run(Purpose::Undo, Request::ActivityUndo { at })],
                 None => Vec::new(),
@@ -136,6 +147,7 @@ impl State {
                 return vec![Effect::Run(Purpose::Activity, Request::ActivityList)];
             }
             (Purpose::Undo, Err(err)) => self.note = Some((err, true)),
+            (Purpose::ActivityReport, outcome) => self.note = crate::scan::report_note(outcome),
             // Without the record, Home only leaves it out.
             (Purpose::Activity, Err(_)) => {}
             (_, Err(err)) => self.error = Some(err),
@@ -161,7 +173,7 @@ impl State {
         if self.confirming_update {
             return vec![("y", tr("Update")), ("n", tr("Cancel"))];
         }
-        let mut hints = vec![("r", tr("Refresh"))];
+        let mut hints = vec![("r", tr("Refresh")), ("x/X", tr("Report (HTML/CSV)"))];
         if self.installable().is_some() {
             hints.push(("U", tr("Update")));
         }

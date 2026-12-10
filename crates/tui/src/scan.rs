@@ -28,6 +28,47 @@ pub struct State {
     /// Show the largest files instead of folders.
     pub files: bool,
     pub error: Option<String>,
+    /// What writing a report said, and whether it is an error.
+    pub note: Option<(String, bool)>,
+}
+
+/// What a finished report says, and whether it is an error.
+pub fn report_note(outcome: Result<Response, String>) -> Option<(String, bool)> {
+    match outcome {
+        Ok(Response::ReportWritten(w)) => Some((
+            trf(
+                "Report written to {path} ({size}).",
+                &[
+                    ("path", &w.path.display().to_string()),
+                    ("size", &bytes(w.bytes)),
+                ],
+            ),
+            false,
+        )),
+        Ok(_) => None,
+        Err(err) => Some((err, true)),
+    }
+}
+
+/// Writes a report of `source` to the Downloads folder, as HTML or CSV.
+pub fn report(
+    purpose: Purpose,
+    source: rewind_os_engine::report::Source,
+    name: &str,
+    format: rewind_os_engine::report::Format,
+) -> Vec<Effect> {
+    match rewind_os_engine::report::suggested(name, format) {
+        Some(out) => vec![Effect::Run(
+            purpose,
+            Request::ReportExport {
+                source,
+                format,
+                out,
+                overwrite: false,
+            },
+        )],
+        None => Vec::new(),
+    }
 }
 
 impl State {
@@ -40,6 +81,7 @@ impl State {
             cursor: 0,
             files: false,
             error: None,
+            note: None,
         }
     }
 
@@ -101,6 +143,17 @@ impl State {
                 self.files = !self.files;
                 self.cursor = 0;
             }
+            KeyCode::Char(c @ ('x' | 'X')) => {
+                if let Some(tree) = &self.tree {
+                    use rewind_os_engine::report::{Format, Source};
+                    self.note = None;
+                    let format = if c == 'x' { Format::Html } else { Format::Csv };
+                    let source = Source::Scan {
+                        root: tree.root.clone(),
+                    };
+                    return report(Purpose::ScanReport, source, "rewind-os-scan", format);
+                }
+            }
             KeyCode::Down | KeyCode::Char('j') => self.cursor = (self.cursor + 1).min(last),
             KeyCode::Up | KeyCode::Char('k') => self.cursor = self.cursor.saturating_sub(1),
             KeyCode::PageDown => self.cursor = (self.cursor + 10).min(last),
@@ -134,6 +187,10 @@ impl State {
         let left = self.current;
         self.current = parent;
         self.cursor = self.rows().iter().position(|&id| id == left).unwrap_or(0);
+    }
+
+    pub fn reported(&mut self, outcome: Result<Response, String>) {
+        self.note = report_note(outcome);
     }
 
     pub fn finished(&mut self, outcome: Result<Response, String>) {
@@ -174,6 +231,7 @@ impl State {
             ),
             ("e", tr("Choose a folder")),
             ("r", tr("Scan again")),
+            ("x/X", tr("Report (HTML/CSV)")),
         ]);
         hints
     }
@@ -240,7 +298,17 @@ impl State {
             return;
         };
 
-        let notes = notes(tree);
+        let mut notes = notes(tree);
+        if let Some((text, error)) = &self.note {
+            notes.push(Line::styled(
+                text.clone(),
+                if *error {
+                    style::error()
+                } else {
+                    style::good()
+                },
+            ));
+        }
         let [summary, list] = Layout::vertical([
             Constraint::Length(u16::try_from(notes.len()).unwrap_or(4).saturating_add(1)),
             Constraint::Min(3),

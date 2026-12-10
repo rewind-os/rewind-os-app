@@ -35,6 +35,8 @@ pub enum Purpose {
     Backups,
     BackupsRemove,
     Machines,
+    ScanReport,
+    ActivityReport,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

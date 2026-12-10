@@ -460,10 +460,15 @@ impl App {
             | Purpose::Recommendations
             | Purpose::Activity
             | Purpose::Undo
+            | Purpose::ActivityReport
             | Purpose::UpdateCheck
             | Purpose::UpdateInstall => self.home.finished(purpose, outcome),
             Purpose::Scan => {
                 self.scan.finished(outcome);
+                Vec::new()
+            }
+            Purpose::ScanReport => {
+                self.scan.reported(outcome);
                 Vec::new()
             }
             Purpose::Analyze

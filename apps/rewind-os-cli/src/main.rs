@@ -228,6 +228,9 @@ enum Command {
     /// New versions of Rewind OS.
     #[command(subcommand)]
     Update(Update),
+    /// Write a report of a scan or of the activity record: HTML or CSV, from OUT's extension.
+    #[command(subcommand)]
+    Report(ReportOf),
     /// What Rewind OS did on this computer, and the space it freed.
     History {
         /// Put back from the recycle bin what the action numbered N in the list moved there.
@@ -261,6 +264,40 @@ enum Dev {
         #[arg(long)]
         yes: bool,
     },
+}
+
+#[derive(Subcommand)]
+enum ReportOf {
+    /// Scan PATH and write its largest folders and files, old files and file types to OUT.
+    Scan {
+        path: PathBuf,
+        out: PathBuf,
+        /// Replace OUT when it is already there.
+        #[arg(long)]
+        yes: bool,
+    },
+    /// Write what Rewind OS did, and what it freed, to OUT.
+    Activity {
+        out: PathBuf,
+        /// Replace OUT when it is already there.
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+/// The report's format, from the file's extension.
+fn report_format(out: &std::path::Path) -> Result<rewind_os_engine::report::Format, String> {
+    use rewind_os_engine::report::Format;
+    match out
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("html" | "htm") => Ok(Format::Html),
+        Some("csv") => Ok(Format::Csv),
+        _ => Err(tr("Name the report with .html or .csv at the end.").to_owned()),
+    }
 }
 
 #[derive(Subcommand)]
@@ -752,6 +789,18 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         }
         Command::Overview => Request::SystemOverview,
         Command::Recommend => Request::Recommendations,
+        Command::Report(ReportOf::Scan { path, out, yes }) => Request::ReportExport {
+            format: report_format(&out)?,
+            source: rewind_os_engine::report::Source::Scan { root: path },
+            out,
+            overwrite: yes,
+        },
+        Command::Report(ReportOf::Activity { out, yes }) => Request::ReportExport {
+            format: report_format(&out)?,
+            source: rewind_os_engine::report::Source::Activity,
+            out,
+            overwrite: yes,
+        },
         Command::History { undo: None, .. } => Request::ActivityList,
         Command::History { undo: Some(n), yes } => {
             confirm(yes)?;
@@ -2445,6 +2494,18 @@ fn print_human(response: &Response, top: usize) {
                     ))
                 );
             }
+        }
+        Response::ReportWritten(written) => {
+            println!(
+                "{}",
+                trf(
+                    "Report written to {path} ({size}).",
+                    &[
+                        ("path", &written.path.display().to_string()),
+                        ("size", &bytes(written.bytes)),
+                    ]
+                )
+            );
         }
         Response::Undone(done) => {
             println!(

@@ -3,6 +3,7 @@
 mod app;
 mod charts;
 mod devtools;
+mod export;
 mod glyphs;
 mod icons;
 mod jobs;

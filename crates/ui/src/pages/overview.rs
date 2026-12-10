@@ -262,6 +262,30 @@ impl State {
                     ui.add_space(t.gap * 1.5);
                     charts::section_title(ui, tr("What Rewind OS did"));
                     undo = activity(ui, report);
+                    ui.add_space(6.0);
+                    if ui
+                        .button(tr("Export…"))
+                        .on_hover_text(tr(
+                            "Saves what Rewind OS did, and what it freed, as an HTML page or a CSV table.",
+                        ))
+                        .clicked()
+                        && let Some((out, format)) = crate::export::pick(tr("Rewind OS activity"))
+                    {
+                        let request = Request::ReportExport {
+                            source: rewind_os_engine::report::Source::Activity,
+                            format,
+                            out,
+                            overwrite: true,
+                        };
+                        match shared.engine.run(request, &rewind_os_engine::Task::new()) {
+                            Ok(response) => {
+                                if let Some(text) = crate::export::written(&response) {
+                                    shared.info(text);
+                                }
+                            }
+                            Err(err) => shared.error(crate::widgets::error_text(&err)),
+                        }
+                    }
                 }
                 if let Some(at) = undo {
                     match shared

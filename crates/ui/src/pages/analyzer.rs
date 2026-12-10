@@ -44,11 +44,15 @@ pub struct State {
     /// The pending items are empty folders: each is checked again before it goes.
     pending_empty: bool,
     trash_job: Option<Job>,
+    export_job: Option<Job>,
 }
 
 impl State {
     pub fn busy(&self) -> bool {
-        self.scan.is_some() || self.files_job.is_some() || self.trash_job.is_some()
+        self.scan.is_some()
+            || self.files_job.is_some()
+            || self.trash_job.is_some()
+            || self.export_job.is_some()
     }
 
     fn start_scan(&mut self, ctx: &egui::Context, shared: &Shared, root: PathBuf) {
@@ -84,6 +88,16 @@ impl State {
             Some(Ok(_)) => {}
             Some(Err(err)) => shared.error(err),
             None => {}
+        }
+        if let Some(outcome) = jobs::finished(&mut self.export_job, ctx) {
+            match outcome {
+                Ok(response) => {
+                    if let Some(text) = crate::export::written(&response) {
+                        shared.info(text);
+                    }
+                }
+                Err(err) => shared.error(err),
+            }
         }
         if let Some(outcome) = jobs::finished(&mut self.files_job, ctx) {
             match outcome {
@@ -165,7 +179,30 @@ impl State {
         };
         self.summary(ui, &tree);
         ui.add_space(8.0);
+        let busy = self.busy();
         ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(!busy, egui::Button::new(tr("Export report…")))
+                .on_hover_text(tr(
+                    "Saves this scan's largest folders and files, old files and file types as an HTML page or a CSV table.",
+                ))
+                .clicked()
+                && let Some((out, format)) = crate::export::pick(tr("Disk report"))
+            {
+                self.export_job = Some(Job::start(
+                    &ctx,
+                    &shared.engine,
+                    Request::ReportExport {
+                        source: rewind_os_engine::report::Source::Scan {
+                            root: tree.root.clone(),
+                        },
+                        format,
+                        out,
+                        overwrite: true,
+                    },
+                ));
+            }
+            ui.separator();
             ui.selectable_value(&mut self.view, View::Folders, tr("Folders"));
             ui.selectable_value(&mut self.view, View::LargestFiles, tr("Largest files"));
             ui.selectable_value(&mut self.view, View::OldFiles, tr("Old large files"));

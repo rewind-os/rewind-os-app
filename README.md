@@ -34,6 +34,10 @@ large forgotten files and programs that start with the system for no reason.
   nothing in them (or only other empty folders), without hidden, system, program or project
   folders, each checked again before it goes. Anything can be shown in the file manager or moved
   to the recycle bin.
+- **Reports**: a scan (largest folders and files, old files, file types) or the record of what
+  Rewind OS did, saved as one HTML page or a CSV table (analyzer and Home: "Export…";
+  `rewind-os-cli report scan PATH OUT.html` or `report activity OUT.csv`; `x`/`X` in the terminal
+  interface writes it to Downloads).
 - **Duplicate files**: files with exactly the same contents (size, then first block, then a full
   BLAKE3 hash). Hard links are not counted as copies and cloud-only files are not downloaded. One
   copy of each file always stays; the others go to the recycle bin. If you like, **similar

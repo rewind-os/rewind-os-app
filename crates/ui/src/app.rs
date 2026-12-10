@@ -193,7 +193,7 @@ impl Page {
             Page::BuildFolders => "Build folders",
             Page::VirtualDisks => "Virtual disks",
             Page::Models => "AI models",
-            Page::DevTools => "Developer tools",
+            Page::DevTools => "SDKs and toolchains",
             Page::OneDrive => "OneDrive",
             Page::Programs => "Installed programs",
             Page::Games => "Games",
@@ -241,7 +241,9 @@ impl Page {
             }
             Page::VirtualDisks => "WSL and Docker disks that kept space Windows can have back",
             Page::Models => "Models of Ollama and Hugging Face, and what each takes",
-            Page::DevTools => "Older Rust, Node.js and Python versions next to the one in use",
+            Page::DevTools => {
+                "Older toolchains, environments, emulator images and simulators next to what is in use"
+            }
             Page::OneDrive => "OneDrive files you have not used in months, made online-only",
             Page::Programs => "Uninstall what you no longer use",
             Page::Games => "What each game takes and when you last played it",

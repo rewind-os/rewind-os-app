@@ -285,11 +285,11 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes(),
     ToolSpec::new(
         "devtools.list",
-        "List the Rust toolchains, Node.js versions (nvm) and Python versions (pyenv) next to the one in use, with what each takes",
+        "List the Rust toolchains, Node.js (nvm) and Python (pyenv) versions, conda environments, Android system images and Xcode simulators without their runtime, with what each takes",
     ),
     ToolSpec::new(
         "devtools.remove",
-        "Remove a version of a developer tool with the tool's own command (never the one in use)",
+        "Remove a version of a developer tool with the tool's own command (never what is in use)",
     )
     .changes(),
     ToolSpec::new(

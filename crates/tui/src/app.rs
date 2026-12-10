@@ -107,7 +107,7 @@ impl View {
             View::Windows => "Windows",
             View::Vdisks => tr("Virtual disks"),
             View::OneDrive => "OneDrive",
-            View::Devtools => tr("Developer tools"),
+            View::Devtools => tr("SDKs and toolchains"),
         }
     }
 

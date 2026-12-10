@@ -1,6 +1,6 @@
-//! Older versions of developer tools: Rust toolchains, Node.js versions of nvm and Python
-//! versions of pyenv next to the one in use. Removing one asks first and runs the tool's own
-//! command; the version in use is shown and never offered.
+//! Older versions of developer tools: Rust toolchains, Node.js versions of nvm, Python versions
+//! of pyenv, conda environments, Android system images and Xcode simulators. Removing one asks
+//! first and runs the tool's own command; what is in use is shown and never offered.
 
 use crate::app::Effect;
 use crate::dialog;
@@ -165,7 +165,7 @@ impl State {
         if report.versions.is_empty() {
             frame.render_widget(
                 Paragraph::new(tr(
-                    "No versions of rustup, nvm or pyenv were found on this computer.",
+                    "No other versions of rustup, nvm, pyenv, conda, the Android SDK or Xcode were found on this computer.",
                 ))
                 .block(Block::bordered()),
                 table_area,
@@ -183,23 +183,22 @@ impl State {
                 rows,
                 [
                     Constraint::Fill(3),
-                    Constraint::Length(15),
+                    Constraint::Length(22),
                     Constraint::Length(10),
                     Constraint::Length(10),
                 ],
             )
             .row_highlight_style(style::selected())
-            .block(Block::bordered().title(Span::styled(tr("Developer tools"), style::heading())));
+            .block(
+                Block::bordered().title(Span::styled(tr("SDKs and toolchains"), style::heading())),
+            );
             let mut state = TableState::default().with_selected(Some(self.cursor));
             list::render(frame, table, table_area, &mut state, 0);
         }
         if let Some(version) = &self.asking {
             let body = trf(
-                "{tool} removes it: {size} freed. It can be installed again with the same tool.",
-                &[
-                    ("tool", tr(version.kind.label())),
-                    ("size", &bytes(version.bytes)),
-                ],
+                "Its own tool removes it: {size} freed. It can be installed again with the same tool.",
+                &[("size", &bytes(version.bytes))],
             );
             dialog::confirm(
                 frame,

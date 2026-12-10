@@ -1,5 +1,5 @@
-//! Older versions of developer tools (`devtools.list`): Rust toolchains, Node.js versions of nvm
-//! and Python versions of pyenv next to the one in use. Removing one (`devtools.remove`) asks
+//! Older versions of developer tools (`devtools.list`): Rust toolchains, Node.js versions of nvm,
+//! Python versions of pyenv, conda environments, Android system images and Xcode simulators. Removing one (`devtools.remove`) asks
 //! first and runs the tool's own command; the version in use is shown and never offered.
 
 use crate::app::Shared;
@@ -28,6 +28,9 @@ fn tile(kind: Kind) -> egui::Color32 {
         Kind::Rustup => theme::TILES[3],
         Kind::Nvm => theme::TILES[2],
         Kind::Pyenv => theme::TILES[0],
+        Kind::Conda => theme::TILES[4],
+        Kind::Android => theme::TILES[1],
+        Kind::Simulator => theme::TILES[5],
     }
 }
 
@@ -66,7 +69,7 @@ impl State {
         }
         let mut refresh = false;
         let busy = self.busy();
-        page_header_with(ui, tr("Developer tools"), tr(devtools::ABOUT), |ui| {
+        page_header_with(ui, tr("SDKs and toolchains"), tr(devtools::ABOUT), |ui| {
             refresh = ui
                 .add_enabled(!busy, egui::Button::new(tr("Refresh")))
                 .clicked();
@@ -81,7 +84,7 @@ impl State {
         if report.versions.is_empty() {
             ui.label(
                 RichText::new(tr(
-                    "No versions of rustup, nvm or pyenv were found on this computer.",
+                    "No other versions of rustup, nvm, pyenv, conda, the Android SDK or Xcode were found on this computer.",
                 ))
                 .color(t.text_muted),
             );
@@ -128,11 +131,8 @@ impl State {
         }
         if let Some(version) = &self.confirm {
             let body = trf(
-                "{tool} removes it: {size} freed. It can be installed again with the same tool.",
-                &[
-                    ("tool", tr(version.kind.label())),
-                    ("size", &bytes(version.bytes)),
-                ],
+                "Its own tool removes it: {size} freed. It can be installed again with the same tool.",
+                &[("size", &bytes(version.bytes))],
             );
             match widgets::confirm(
                 &ctx,

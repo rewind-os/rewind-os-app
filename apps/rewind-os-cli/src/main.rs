@@ -107,8 +107,8 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
-    /// Older Rust toolchains, Node.js versions (nvm) and Python versions (pyenv) next to the
-    /// one in use.
+    /// Older Rust toolchains, Node.js (nvm) and Python (pyenv) versions, conda environments,
+    /// Android system images and Xcode simulators without their runtime.
     Devtools {
         /// Remove the version with this id (from `devtools`), with the tool's own command.
         #[arg(long, value_name = "ID")]
@@ -1589,7 +1589,9 @@ fn print_human(response: &Response, top: usize) {
             if report.versions.is_empty() {
                 println!(
                     "{}",
-                    tr("No versions of rustup, nvm or pyenv were found on this computer.")
+                    tr(
+                        "No other versions of rustup, nvm, pyenv, conda, the Android SDK or Xcode were found on this computer."
+                    )
                 );
                 return;
             }
@@ -1600,7 +1602,7 @@ fn print_human(response: &Response, top: usize) {
                     format!("  ({})", v.id)
                 };
                 println!(
-                    "{}  {:<15} {}{note}",
+                    "{}  {:<22} {}{note}",
                     paint::size(format!("{:>10}", bytes(v.bytes))),
                     tr(v.kind.label()),
                     v.name,

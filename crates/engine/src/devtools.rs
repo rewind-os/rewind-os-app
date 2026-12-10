@@ -1,8 +1,10 @@
 //! Older versions of developer tools kept next to the one in use: Rust toolchains of rustup,
-//! Node.js versions of nvm (nvm-windows on Windows) and Python versions of pyenv (Linux and
-//! macOS). What each takes is measured; removing one runs the tool's own command
-//! (`rustup toolchain uninstall`, `nvm uninstall`, `pyenv uninstall`), and the version each
-//! tool uses now is shown but never offered.
+//! Node.js versions of nvm (nvm-windows on Windows), Python versions of pyenv (Linux and
+//! macOS), conda environments, Android system images and Xcode simulators whose runtime is
+//! gone (macOS). What each takes is measured; removing one runs the tool's own command
+//! (`rustup toolchain uninstall`, `nvm uninstall`, `pyenv uninstall`, `conda env remove`,
+//! `sdkmanager --uninstall`, `xcrun simctl delete`), and what each tool uses now is shown but
+//! never offered.
 
 use crate::{EngineError, Result, Task, safety, walk};
 use rewind_os_platform::Os;
@@ -17,6 +19,9 @@ pub enum Kind {
     Rustup,
     Nvm,
     Pyenv,
+    Conda,
+    Android,
+    Simulator,
 }
 
 impl Kind {
@@ -26,6 +31,9 @@ impl Kind {
             Kind::Rustup => "Rust (rustup)",
             Kind::Nvm => "Node.js (nvm)",
             Kind::Pyenv => "Python (pyenv)",
+            Kind::Conda => "conda environment",
+            Kind::Android => "Android system image",
+            Kind::Simulator => "Xcode simulator without its runtime",
         }
     }
 
@@ -34,13 +42,17 @@ impl Kind {
             Kind::Rustup => "rustup",
             Kind::Nvm => "nvm",
             Kind::Pyenv => "pyenv",
+            Kind::Conda => "conda",
+            Kind::Android => "android",
+            Kind::Simulator => "simulator",
         }
     }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Version {
-    /// `rustup:nightly-x86_64-unknown-linux-gnu`, `nvm:v18.20.4`, `pyenv:3.11.9`.
+    /// `rustup:nightly-x86_64-unknown-linux-gnu`, `nvm:v18.20.4`, `pyenv:3.11.9`,
+    /// `conda:ml`, `android:system-images;android-34;google_apis;x86_64`, `simulator:<udid>`.
     pub id: String,
     pub kind: Kind,
     pub name: String,
@@ -65,8 +77,8 @@ pub struct Removed {
 }
 
 /// What the tool's versions are, for every front end (English; translate with `rewind_os_i18n::tr`).
-pub const ABOUT: &str = "Rust toolchains, Node.js and Python versions installed next to the one in use. Each is removed with its own tool and can be installed again with it; the version each tool uses now is never offered.";
-pub const IN_USE: &str = "This is the version the tool uses now.";
+pub const ABOUT: &str = "Rust toolchains, Node.js and Python versions, conda environments, Android system images and Xcode simulators next to what is in use. Each is removed with its own tool and can be installed again with it; what each tool uses now is never offered.";
+pub const IN_USE: &str = "This is what the tool uses now.";
 pub const STILL_THERE: &str = "The tool finished, but the version's folder is still there.";
 
 /// Numbers in a version name, to sort `v18.9.0` before `v18.10.0`.
@@ -107,6 +119,51 @@ pub fn nvm_resolve(alias: &str, installed: &[String]) -> Option<String> {
     newest(&|v| version_key(v).starts_with(&wanted_key))
 }
 
+/// The system image an Android virtual device uses, from its `config.ini`
+/// (`image.sysdir.1=system-images/android-34/google_apis/x86_64/`), as sdkmanager names it
+/// (`system-images;android-34;google_apis;x86_64`).
+pub fn avd_image(config: &str) -> Option<String> {
+    let value = config.lines().find_map(|line| {
+        let (key, value) = line.split_once('=')?;
+        (key.trim() == "image.sysdir.1").then(|| value.trim().replace('\\', "/"))
+    })?;
+    let parts: Vec<&str> = value.split('/').filter(|p| !p.is_empty()).collect();
+    (parts.len() == 4 && parts.first() == Some(&"system-images")).then(|| parts.join(";"))
+}
+
+/// Simulators whose runtime is no longer installed, from `xcrun simctl list devices --json`:
+/// (udid, name and runtime).
+pub fn unavailable_simulators(json: &str) -> Vec<(String, String)> {
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(json) else {
+        return Vec::new();
+    };
+    let Some(runtimes) = value.get("devices").and_then(|d| d.as_object()) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for (runtime, devices) in runtimes {
+        let runtime = runtime
+            .rsplit('.')
+            .next()
+            .unwrap_or(runtime)
+            .replacen('-', " ", 1)
+            .replace('-', ".");
+        for device in devices.as_array().into_iter().flatten() {
+            if device.get("isAvailable").and_then(|a| a.as_bool()) != Some(false) {
+                continue;
+            }
+            let (Some(udid), Some(name)) = (
+                device.get("udid").and_then(|u| u.as_str()),
+                device.get("name").and_then(|n| n.as_str()),
+            ) else {
+                continue;
+            };
+            out.push((udid.to_owned(), format!("{name} ({runtime})")));
+        }
+    }
+    out
+}
+
 /// The Python versions pyenv's `version` file names (one per line; `system` is not pyenv's).
 pub fn pyenv_global(text: &str) -> Vec<String> {
     text.lines()
@@ -138,29 +195,51 @@ fn folders(dir: &Path) -> Vec<(String, PathBuf)> {
         .collect()
 }
 
-/// Where each tool keeps its versions, and the names of those in use.
-struct Found {
+/// One version a tool could remove, before it is measured.
+struct Candidate {
     kind: Kind,
-    root: PathBuf,
-    in_use: Vec<String>,
+    /// What the tool calls it, and what its command takes.
+    name: String,
+    path: PathBuf,
+    in_use: bool,
 }
 
-fn rustup() -> Option<Found> {
-    let home = env_dir("RUSTUP_HOME").or_else(|| home(".rustup"))?;
+/// The folders right inside `root`, as candidates of `kind`.
+fn inside(
+    kind: Kind,
+    root: &Path,
+    in_use: &[String],
+    keep: impl Fn(&str) -> bool,
+) -> Vec<Candidate> {
+    folders(root)
+        .into_iter()
+        .filter(|(name, path)| keep(name) && safety::is_tool_version(root, path))
+        .map(|(name, path)| Candidate {
+            kind,
+            in_use: in_use.contains(&name),
+            name,
+            path,
+        })
+        .collect()
+}
+
+fn rustup() -> Vec<Candidate> {
+    let Some(home) = env_dir("RUSTUP_HOME").or_else(|| home(".rustup")) else {
+        return Vec::new();
+    };
     let root = home.join("toolchains");
     if !root.is_dir() {
-        return None;
+        return Vec::new();
     }
     // Without an answer from rustup, nothing can be said to be unused.
-    let default = process::run("rustup", &["default"])
+    let Some(default) = process::run("rustup", &["default"])
         .ok()
         .filter(process::Finished::success)
-        .and_then(|done| rustup_default(&done.stdout))?;
-    Some(Found {
-        kind: Kind::Rustup,
-        root,
-        in_use: vec![default],
-    })
+        .and_then(|done| rustup_default(&done.stdout))
+    else {
+        return Vec::new();
+    };
+    inside(Kind::Rustup, &root, &[default], |_| true)
 }
 
 fn nvm_root() -> Option<PathBuf> {
@@ -171,10 +250,12 @@ fn nvm_root() -> Option<PathBuf> {
     }
 }
 
-fn nvm() -> Option<Found> {
-    let dir = nvm_root()?;
+fn nvm() -> Vec<Candidate> {
+    let Some(dir) = nvm_root() else {
+        return Vec::new();
+    };
     let root = if Os::current() == Os::Windows {
-        dir
+        dir.clone()
     } else {
         dir.join("versions").join("node")
     };
@@ -184,7 +265,7 @@ fn nvm() -> Option<Found> {
         .filter(|name| name.starts_with('v'))
         .collect();
     if installed.is_empty() {
-        return None;
+        return Vec::new();
     }
     let mut in_use = Vec::new();
     if Os::current() == Os::Windows {
@@ -195,15 +276,12 @@ fn nvm() -> Option<Found> {
             in_use.push(name.to_owned());
         }
     } else {
-        let alias_dir = nvm_root()?.join("alias");
+        let alias_dir = dir.join("alias");
         let mut alias = std::fs::read_to_string(alias_dir.join("default")).unwrap_or_default();
         // An alias can name another (`lts/*` -> `lts/iron` -> `v20.18.0`).
         for _ in 0..4 {
             let name = alias.trim().to_owned();
-            if name.is_empty() || nvm_resolve(&name, &installed).is_some() {
-                break;
-            }
-            if name.contains("..") {
+            if name.is_empty() || name.contains("..") || nvm_resolve(&name, &installed).is_some() {
                 break;
             }
             match std::fs::read_to_string(alias_dir.join(&name)) {
@@ -221,58 +299,194 @@ fn nvm() -> Option<Found> {
     {
         in_use.push(newest.clone());
     }
-    Some(Found {
-        kind: Kind::Nvm,
-        root,
-        in_use,
-    })
+    inside(Kind::Nvm, &root, &in_use, |name| name.starts_with('v'))
 }
 
 fn pyenv_root() -> Option<PathBuf> {
     env_dir("PYENV_ROOT").or_else(|| home(".pyenv"))
 }
 
-fn pyenv() -> Option<Found> {
+fn pyenv() -> Vec<Candidate> {
     if Os::current() == Os::Windows {
-        return None;
+        return Vec::new();
     }
-    let dir = pyenv_root()?;
-    let root = dir.join("versions");
-    if !root.is_dir() {
-        return None;
-    }
+    let Some(dir) = pyenv_root() else {
+        return Vec::new();
+    };
     let in_use = pyenv_global(&std::fs::read_to_string(dir.join("version")).unwrap_or_default());
-    Some(Found {
-        kind: Kind::Pyenv,
-        root,
-        in_use,
-    })
+    inside(Kind::Pyenv, &dir.join("versions"), &in_use, |_| true)
 }
 
-fn found() -> Vec<Found> {
-    [rustup(), nvm(), pyenv()].into_iter().flatten().collect()
-}
-
-fn versions_of(found: &Found, task: &Task) -> Vec<Version> {
-    folders(&found.root)
+/// conda installations: the one `CONDA_EXE` names and those in the usual places.
+fn conda_roots() -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = env_dir("CONDA_EXE")
+        .and_then(|exe| exe.parent()?.parent().map(Path::to_path_buf))
         .into_iter()
-        .filter(|(name, _)| found.kind != Kind::Nvm || name.starts_with('v'))
-        .filter(|(_, path)| safety::is_tool_version(&found.root, path))
-        .map(|(name, path)| Version {
-            id: format!("{}:{name}", found.kind.prefix()),
-            kind: found.kind,
-            bytes: walk::measure(&path, &walk::Filter::default(), task).bytes,
-            in_use: found.in_use.contains(&name),
-            name,
-            path,
+        .collect();
+    for name in ["miniconda3", "anaconda3", "miniforge3", "mambaforge"] {
+        if let Some(root) = home(name) {
+            roots.push(root);
+        }
+    }
+    roots.sort();
+    roots.dedup();
+    roots.retain(|root| root.join("conda-meta").is_dir());
+    roots
+}
+
+fn conda_program(root: &Path) -> PathBuf {
+    if Os::current() == Os::Windows {
+        root.join("Scripts").join("conda.exe")
+    } else {
+        root.join("bin").join("conda")
+    }
+}
+
+fn conda() -> Vec<Candidate> {
+    // The environment this program runs in, if any, is in use; base is never listed.
+    let active = env_dir("CONDA_PREFIX");
+    conda_roots()
+        .iter()
+        .flat_map(|root| {
+            let envs = root.join("envs");
+            inside(Kind::Conda, &envs, &[], |_| true)
+                .into_iter()
+                .filter(|c| c.path.join("conda-meta").is_dir())
+                .map(|mut c| {
+                    c.in_use = active.as_deref() == Some(c.path.as_path());
+                    c
+                })
+                .collect::<Vec<_>>()
         })
         .collect()
 }
 
+fn android_sdk() -> Option<PathBuf> {
+    env_dir("ANDROID_HOME")
+        .or_else(|| env_dir("ANDROID_SDK_ROOT"))
+        .or_else(|| match Os::current() {
+            Os::Windows => Known::LocalAppData
+                .path()
+                .map(|p| p.join("Android").join("Sdk")),
+            Os::MacOs => home("Library/Android/sdk"),
+            _ => home("Android/Sdk"),
+        })
+        .filter(|sdk| sdk.join("system-images").is_dir())
+}
+
+/// The system images the Android virtual devices use.
+fn avd_images() -> Vec<String> {
+    let dir = env_dir("ANDROID_AVD_HOME")
+        .or_else(|| env_dir("ANDROID_USER_HOME").map(|h| h.join("avd")))
+        .or_else(|| home(".android/avd"));
+    let Some(dir) = dir else {
+        return Vec::new();
+    };
+    folders(&dir)
+        .into_iter()
+        .filter(|(name, _)| name.ends_with(".avd"))
+        .filter_map(|(_, path)| avd_image(&std::fs::read_to_string(path.join("config.ini")).ok()?))
+        .collect()
+}
+
+fn android() -> Vec<Candidate> {
+    let Some(sdk) = android_sdk() else {
+        return Vec::new();
+    };
+    let images = sdk.join("system-images");
+    let used = avd_images();
+    let mut out = Vec::new();
+    for (api, api_path) in folders(&images) {
+        for (tag, tag_path) in folders(&api_path) {
+            for (abi, path) in folders(&tag_path) {
+                if !safety::is_android_image(&sdk, &path) {
+                    continue;
+                }
+                let name = format!("system-images;{api};{tag};{abi}");
+                out.push(Candidate {
+                    kind: Kind::Android,
+                    in_use: used.contains(&name),
+                    name,
+                    path,
+                });
+            }
+        }
+    }
+    out
+}
+
+fn simulators() -> Vec<Candidate> {
+    if Os::current() != Os::MacOs {
+        return Vec::new();
+    }
+    let Some(devices) = home("Library/Developer/CoreSimulator/Devices") else {
+        return Vec::new();
+    };
+    let Some(listed) = process::run("xcrun", &["simctl", "list", "devices", "--json"])
+        .ok()
+        .filter(process::Finished::success)
+    else {
+        return Vec::new();
+    };
+    unavailable_simulators(&listed.stdout)
+        .into_iter()
+        .filter_map(|(udid, label)| {
+            let path = devices.join(&udid);
+            safety::is_tool_version(&devices, &path).then_some(Candidate {
+                kind: Kind::Simulator,
+                // The command takes the udid; the label is what people read.
+                name: format!("{udid} {label}"),
+                path,
+                in_use: false,
+            })
+        })
+        .collect()
+}
+
+fn candidates() -> Vec<Candidate> {
+    [rustup(), nvm(), pyenv(), conda(), android(), simulators()]
+        .into_iter()
+        .flatten()
+        .collect()
+}
+
+fn id_of(candidate: &Candidate) -> String {
+    let key = match candidate.kind {
+        Kind::Simulator => candidate.name.split(' ').next().unwrap_or(""),
+        _ => candidate.name.as_str(),
+    };
+    format!("{}:{key}", candidate.kind.prefix())
+}
+
+fn shown_name(candidate: &Candidate) -> String {
+    match candidate.kind {
+        Kind::Simulator => candidate
+            .name
+            .split_once(' ')
+            .map_or(candidate.name.clone(), |(_, label)| label.to_owned()),
+        Kind::Android => candidate
+            .name
+            .trim_start_matches("system-images;")
+            .replace(';', " · "),
+        _ => candidate.name.clone(),
+    }
+}
+
+fn measured(candidate: Candidate, task: &Task) -> Version {
+    Version {
+        id: id_of(&candidate),
+        kind: candidate.kind,
+        name: shown_name(&candidate),
+        bytes: walk::measure(&candidate.path, &walk::Filter::default(), task).bytes,
+        in_use: candidate.in_use,
+        path: candidate.path,
+    }
+}
+
 pub fn list(task: &Task) -> Report {
-    let mut versions: Vec<Version> = found()
-        .iter()
-        .flat_map(|found| versions_of(found, task))
+    let mut versions: Vec<Version> = candidates()
+        .into_iter()
+        .map(|c| measured(c, task))
         .collect();
     versions.sort_by_key(|v| (v.in_use, std::cmp::Reverse(v.bytes)));
     let removable = versions.iter().filter(|v| !v.in_use).map(|v| v.bytes).sum();
@@ -284,22 +498,19 @@ pub fn list(task: &Task) -> Report {
 
 /// Removes one version with its tool's own command, after checking again that it is not in use.
 pub fn remove(id: &str, task: &Task) -> Result<Removed> {
-    let (prefix, name) = id
-        .split_once(':')
-        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
-    let found = found()
+    let candidate = candidates()
         .into_iter()
-        .find(|f| f.kind.prefix() == prefix)
+        .find(|c| id_of(c) == id)
         .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
-    let version = versions_of(&found, task)
-        .into_iter()
-        .find(|v| v.name == name)
-        .ok_or_else(|| EngineError::NotFound(id.to_owned()))?;
-    if version.in_use {
+    if candidate.in_use {
         return Err(EngineError::Refused(IN_USE));
     }
-    let name = version.name.clone();
-    match found.kind {
+    let name = candidate.name.clone();
+    let path = candidate.path.clone();
+    let version = measured(candidate, task);
+    let shown = version.name.clone();
+    let path_text = path.to_string_lossy().into_owned();
+    match version.kind {
         Kind::Rustup => {
             process::run_checked("rustup", &["toolchain", "uninstall", &name])?;
         }
@@ -330,12 +541,66 @@ pub fn remove(id: &str, task: &Task) -> Result<Removed> {
             };
             process::run_checked(&program, &["uninstall", "-f", &name])?;
         }
+        Kind::Conda => {
+            // The conda of the installation the environment belongs to.
+            let root = path
+                .parent()
+                .and_then(Path::parent)
+                .ok_or_else(|| EngineError::NotFound("conda".to_owned()))?;
+            let program = conda_program(root);
+            if !program.is_file() {
+                return Err(EngineError::NotFound(
+                    program.to_string_lossy().into_owned(),
+                ));
+            }
+            process::run_checked(
+                &program.to_string_lossy(),
+                &["env", "remove", "-y", "-p", &path_text],
+            )?;
+        }
+        Kind::Android => {
+            let sdk =
+                android_sdk().ok_or_else(|| EngineError::NotFound("Android SDK".to_owned()))?;
+            let bin = sdk.join("cmdline-tools").join("latest").join("bin");
+            let root = format!("--sdk_root={}", sdk.to_string_lossy());
+            if Os::current() == Os::Windows {
+                let program = bin.join("sdkmanager.bat");
+                if !program.is_file() {
+                    return Err(EngineError::NotFound(
+                        program.to_string_lossy().into_owned(),
+                    ));
+                }
+                process::run_checked(
+                    "cmd.exe",
+                    &[
+                        "/d",
+                        "/c",
+                        &program.to_string_lossy(),
+                        &root,
+                        "--uninstall",
+                        &name,
+                    ],
+                )?;
+            } else {
+                let program = bin.join("sdkmanager");
+                if !program.is_file() {
+                    return Err(EngineError::NotFound(
+                        program.to_string_lossy().into_owned(),
+                    ));
+                }
+                process::run_checked(&program.to_string_lossy(), &[&root, "--uninstall", &name])?;
+            }
+        }
+        Kind::Simulator => {
+            let udid = name.split(' ').next().unwrap_or("");
+            process::run_checked("xcrun", &["simctl", "delete", udid])?;
+        }
     }
-    if version.path.exists() {
+    if path.exists() {
         return Err(EngineError::Refused(STILL_THERE));
     }
     Ok(Removed {
-        name,
+        name: shown,
         bytes: version.bytes,
     })
 }
@@ -357,6 +622,34 @@ mod tests {
         assert_eq!(nvm_resolve("16", &installed), None);
         // 2 is not a prefix of 20 or 22 as numbers.
         assert_eq!(nvm_resolve("2", &installed), None);
+    }
+
+    #[test]
+    fn an_avd_s_image_is_named_as_sdkmanager_names_it() {
+        let config = "avd.ini.encoding=UTF-8\nimage.sysdir.1=system-images/android-34/google_apis/x86_64/\nhw.ramSize=2048\n";
+        assert_eq!(
+            avd_image(config).as_deref(),
+            Some("system-images;android-34;google_apis;x86_64")
+        );
+        assert_eq!(avd_image("image.sysdir.1=somewhere/else/\n"), None);
+        assert_eq!(avd_image("hw.ramSize=2048\n"), None);
+    }
+
+    #[test]
+    fn only_simulators_xcode_marks_unavailable_are_listed() {
+        let json = r#"{"devices": {
+            "com.apple.CoreSimulator.SimRuntime.iOS-16-4": [
+                {"udid": "A1", "name": "iPhone 14", "isAvailable": false, "availabilityError": "runtime profile not found"}
+            ],
+            "com.apple.CoreSimulator.SimRuntime.iOS-18-0": [
+                {"udid": "B2", "name": "iPhone 16", "isAvailable": true}
+            ]
+        }}"#;
+        assert_eq!(
+            unavailable_simulators(json),
+            [("A1".to_owned(), "iPhone 14 (iOS 16.4)".to_owned())]
+        );
+        assert!(unavailable_simulators("not json").is_empty());
     }
 
     #[test]

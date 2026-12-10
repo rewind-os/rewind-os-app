@@ -438,7 +438,7 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes(),
     ToolSpec::new(
         "schedule.run",
-        "Clean the categories the schedule cleans now, and keep the run in its record",
+        "Clean the categories the schedule cleans now, notify each drive that is almost full, and keep the run in its record",
     )
     .changes(),
     ToolSpec::new(

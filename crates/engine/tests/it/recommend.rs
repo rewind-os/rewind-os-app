@@ -473,3 +473,16 @@ fn unused_onedrive_files_are_named_from_a_gigabyte_and_lead_to_their_page() {
     assert!(advice(Some((40, 300 * 1024 * 1024))).is_none());
     assert!(advice(Some((40, 3 * GB))).is_some_and(|r| r.action == Action::OneDrive));
 }
+
+#[test]
+fn a_drive_is_almost_full_by_its_share_free_and_small_drives_by_gigabytes_too() {
+    use rewind_os_engine::recommend::almost_full;
+    // A large drive: under a tenth free is almost full, plenty free is not.
+    assert!(almost_full(50 * GB, 1000 * GB));
+    assert!(!almost_full(300 * GB, 1000 * GB));
+    // A small drive with a fifth free but only a few gigabytes is almost full too.
+    assert!(almost_full(4 * GB, 20 * GB));
+    assert!(!almost_full(4 * GB, 10 * GB));
+    // A drive that reports no size is never said to be full.
+    assert!(!almost_full(0, 0));
+}

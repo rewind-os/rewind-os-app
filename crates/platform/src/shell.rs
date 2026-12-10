@@ -168,6 +168,65 @@ fn open_launcher_link(url: &str) -> Result<()> {
     }
 }
 
+/// Shows a system notification with `title` and `body`: a toast on Windows, Notification
+/// Center on macOS, the desktop's notifications (`notify-send`) on Linux.
+pub fn notify(title: &str, body: &str) -> Result<()> {
+    #[cfg(windows)]
+    {
+        process::run_checked(
+            "powershell",
+            &[
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                &toast_script(title, body),
+            ],
+        )
+        .map(|_| ())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // The texts reach AppleScript as arguments, never as part of the script.
+        process::run_checked(
+            "osascript",
+            &[
+                "-e",
+                "on run argv",
+                "-e",
+                "display notification (item 2 of argv) with title (item 1 of argv)",
+                "-e",
+                "end run",
+                title,
+                body,
+            ],
+        )
+        .map(|_| ())
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        process::run_checked("notify-send", &["--app-name=Rewind OS", title, body]).map(|_| ())
+    }
+}
+
+/// The PowerShell that shows a toast with `title` and `body`, each text in single quotes
+/// (a quote doubled) and added as a text node, so no text can change the script or the XML.
+#[cfg(any(windows, test))]
+fn toast_script(title: &str, body: &str) -> String {
+    let quote = |s: &str| format!("'{}'", s.replace('\'', "''"));
+    format!(
+        "$ErrorActionPreference = 'Stop'; \
+         [Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] | Out-Null; \
+         $xml = [Windows.UI.Notifications.ToastNotificationManager]::GetTemplateContent([Windows.UI.Notifications.ToastTemplateType]::ToastText02); \
+         $text = $xml.GetElementsByTagName('text'); \
+         $text.Item(0).AppendChild($xml.CreateTextNode({})) | Out-Null; \
+         $text.Item(1).AppendChild($xml.CreateTextNode({})) | Out-Null; \
+         $app = '{{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}}\\WindowsPowerShell\\v1.0\\powershell.exe'; \
+         [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($app).Show([Windows.UI.Notifications.ToastNotification]::new($xml))",
+        quote(title),
+        quote(body)
+    )
+}
+
 /// The path as explorer.exe understands it: backslashes, without the `\\?\` prefix.
 #[cfg(any(windows, test))]
 fn explorer_path(path: &Path) -> String {
@@ -365,8 +424,16 @@ fn size_of(path: &Path) -> u64 {
 
 #[cfg(test)]
 mod tests {
-    use super::{explorer_path, nearest_existing};
+    use super::{explorer_path, nearest_existing, toast_script};
     use std::path::Path;
+
+    #[test]
+    fn a_notification_s_text_cannot_leave_its_quotes() {
+        let script = toast_script(r"C:\ is almost full", "It's'; Remove-Item x; '");
+        assert!(script.contains(r"CreateTextNode('C:\ is almost full')"));
+        // The quotes in the text are doubled, so it stays one PowerShell string.
+        assert!(script.contains("CreateTextNode('It''s''; Remove-Item x; ''')"));
+    }
 
     #[test]
     fn explorer_gets_a_plain_path() {

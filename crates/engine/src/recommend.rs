@@ -14,6 +14,19 @@ use serde::Serialize;
 use std::path::PathBuf;
 
 const GB: u64 = 1024 * 1024 * 1024;
+
+/// Whether a drive with `available` of `total` free is almost full: under 10% free, or under
+/// 5 GB and a quarter. Home says so, and the scheduled cleanup notifies it.
+pub fn almost_full(available: u64, total: u64) -> bool {
+    if total == 0 {
+        return false;
+    }
+    let free_share = available as f64 / total as f64;
+    free_share < 0.10 || (available < 5 * GB && free_share < 0.25)
+}
+
+/// Drives smaller than this are not checked: nothing to free there.
+pub const SMALLEST_CHECKED: u64 = GB;
 const MB: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize)]
@@ -259,7 +272,7 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         .filter(|d| !d.removable && d.total >= GB)
     {
         let free_share = d.available as f64 / d.total as f64;
-        if free_share < 0.10 || (d.available < 5 * GB && free_share < 0.25) {
+        if almost_full(d.available, d.total) {
             system_drive_tight = true;
             out.push(Recommendation {
                 id: "drive_full",

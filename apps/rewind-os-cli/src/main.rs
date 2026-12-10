@@ -2917,6 +2917,9 @@ fn print_scheduled_run(run: &rewind_os_engine::schedule::Run) {
     for (id, why) in &run.skipped {
         println!("{}", paint::warn(format!("{id}: {}", tr_text(why))));
     }
+    for low in &run.low {
+        println!("{}", paint::warn(low.message()));
+    }
 }
 
 /// An activity entry's label, saying when an assistant asked for it.

@@ -1046,7 +1046,7 @@ Show in the file manager	Mostrar en el gestor de archivos
 Every week	Cada semana
 Every four weeks	Cada cuatro semanas
 Clean automatically	Limpiar automáticamente
-The system's scheduler cleans these on its own: {list}. Nothing that needs a look or administrator rights is included.	El programador del sistema limpia esto por su cuenta: {list}. No entra nada que haya que revisar ni que necesite permisos de administrador.
+The system's scheduler cleans these on its own: {list}. Nothing that needs a look or administrator rights is included. After each run, a notification tells you when a drive is almost full.	El programador del sistema limpia esto por su cuenta: {list}. No entra nada que haya que revisar ni que necesite permisos de administrador. Después de cada pasada, una notificación te avisa si una unidad está casi llena.
 Last run {date}: {size} freed, {files} files.	Última vez el {date}: {size} liberados, {files} archivos.
 {n} files were in use and stayed.	{n} archivos estaban en uso y se quedaron.
 Clean automatically?	¿Limpiar automáticamente?
@@ -1335,7 +1335,7 @@ Open Device Manager	Abre el Administrador de dispositivos
 Remove old driver packages; the newest of each driver and every one a device uses stay	Quita los paquetes de drivers antiguos; se quedan el más nuevo de cada driver y todos los que usa algún dispositivo
 Whether the scheduled cleanup is on, how often, what it cleans and how its last runs went	Si la limpieza programada está activada, cada cuánto, qué limpia y cómo fueron sus últimas ejecuciones
 Turn the scheduled cleanup of the safe categories on (every week or every four weeks) or off	Activa (cada semana o cada cuatro semanas) o desactiva la limpieza programada de las categorías seguras
-Clean the categories the schedule cleans now, and keep the run in its record	Limpia ahora las categorías de la limpieza programada y guarda la ejecución en su registro
+Clean the categories the schedule cleans now, notify each drive that is almost full, and keep the run in its record	Limpia ahora las categorías de la limpieza programada, avisa de cada unidad casi llena y guarda la pasada en su registro
 How much charge each battery still holds against what it was made to hold, and its charge cycles	Cuánta carga guarda cada batería frente a la que guardaba nueva, y sus ciclos de carga
 List the installed kernels, which are old and the space they take	Lista los kernels instalados, cuáles son antiguos y el espacio que ocupan
 Remove old kernels with the package manager; the running one and the newest stay	Quita los kernels antiguos con el gestor de paquetes; se quedan el que está en uso y el más nuevo
@@ -1472,3 +1472,6 @@ Not used in a year	Sin usar en un año
 {n} machines	{n} máquinas
 Virtual machines of VirtualBox, VMware, Hyper-V and the Android emulator: what each takes and when it was last used.	Máquinas virtuales de VirtualBox, VMware, Hyper-V y el emulador de Android: lo que ocupa cada una y cuándo se usó por última vez.
 Reading virtual machines	Leyendo las máquinas virtuales
+{free} free. Open Rewind OS to see what takes the space.	Quedan {free} libres. Abre Rewind OS para ver qué ocupa el espacio.
+A notification said {drive} was almost full ({free} free).	Una notificación avisó de que {drive} estaba casi llena ({free} libres).
+{drive} was almost full ({free} free), but the notification could not be shown: {why}	{drive} estaba casi llena ({free} libres), pero no se pudo mostrar la notificación: {why}

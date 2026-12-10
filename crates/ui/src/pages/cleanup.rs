@@ -92,7 +92,7 @@ fn schedule_card(
         );
         ui.label(
             RichText::new(trf(
-                "The system's scheduler cleans these on its own: {list}. Nothing that needs a look or administrator rights is included.",
+                "The system's scheduler cleans these on its own: {list}. Nothing that needs a look or administrator rights is included. After each run, a notification tells you when a drive is almost full.",
                 &[("list", &names.join(", "))],
             ))
             .color(t.text_muted),
@@ -140,6 +140,9 @@ fn schedule_card(
                 ui.label(
                     RichText::new(format!("{id}: {}", rewind_os_i18n::tr_text(why))).color(t.warn),
                 );
+            }
+            for low in &run.low {
+                ui.label(RichText::new(low.message()).color(t.warn));
             }
         }
     });

@@ -1,6 +1,8 @@
 //! Scheduled cleaning: the system's own scheduler cleans, every week or every four weeks, the
 //! categories that are selected by default, marked safe and need no administrator rights. It is
 //! off until turned on, runs as the person who turned it on, and keeps a record of each run.
+//! After each run it checks the drives and shows a system notification for each one almost
+//! full (`recommend::almost_full`), so a drive filling up is known before it is too late.
 //!
 //! - Windows: a task `\Rewind OS\Cleanup` (Task Scheduler) that starts the app with
 //!   `--scheduled-cleanup`, so no console window opens; a run missed while the computer was off
@@ -71,6 +73,71 @@ pub struct Run {
     pub failed: u64,
     /// Categories not cleaned, with why (English).
     pub skipped: Vec<(String, String)>,
+    /// Drives found almost full after the run, each told with a notification.
+    #[serde(default)]
+    pub low: Vec<LowDrive>,
+}
+
+/// A drive almost full after a scheduled run.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LowDrive {
+    /// Its letter or mount point (`C:\`, `/`).
+    pub drive: String,
+    /// What was free.
+    pub free: u64,
+    /// Why the notification could not be shown, when it could not.
+    pub error: Option<String>,
+}
+
+/// English texts of the notification; the scheduled run translates them.
+pub const LOW_TITLE: &str = "{drive} is almost full";
+pub const LOW_BODY: &str = "{free} free. Open Rewind OS to see what takes the space.";
+
+/// What a run says about a low drive, with `{drive}`, `{free}` and `{why}` (English; translate
+/// with `rewind_os_i18n::trf`).
+pub const NOTIFIED: &str = "A notification said {drive} was almost full ({free} free).";
+pub const NOT_NOTIFIED: &str =
+    "{drive} was almost full ({free} free), but the notification could not be shown: {why}";
+
+impl LowDrive {
+    /// What the run says about it, translated.
+    pub fn message(&self) -> String {
+        let free = crate::format::bytes(self.free);
+        match &self.error {
+            None => rewind_os_i18n::trf(NOTIFIED, &[("drive", &self.drive), ("free", &free)]),
+            Some(why) => rewind_os_i18n::trf(
+                NOT_NOTIFIED,
+                &[("drive", &self.drive), ("free", &free), ("why", why)],
+            ),
+        }
+    }
+}
+
+/// The fixed drives almost full now, each told with a system notification.
+fn notify_low_drives() -> Vec<LowDrive> {
+    crate::system::overview()
+        .drives
+        .iter()
+        .filter(|d| {
+            !d.removable
+                && d.total >= crate::recommend::SMALLEST_CHECKED
+                && crate::recommend::almost_full(d.available, d.total)
+        })
+        .map(|d| {
+            let drive = d.mount.display().to_string();
+            let title = rewind_os_i18n::trf(LOW_TITLE, &[("drive", &drive)]);
+            let body =
+                rewind_os_i18n::trf(LOW_BODY, &[("free", &crate::format::bytes(d.available))]);
+            let error = rewind_os_platform::shell::notify(&title, &body)
+                .err()
+                .map(|e| e.to_string());
+            LowDrive {
+                drive,
+                free: d.available,
+                error,
+            }
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -460,6 +527,7 @@ pub fn run(task: &Task) -> Result<Run> {
                     .map(|why| (r.id.to_owned(), why))
             })
             .collect(),
+        low: notify_low_drives(),
     };
     if let Some(file) = record_file() {
         let mut all = runs();

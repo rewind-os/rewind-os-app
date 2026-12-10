@@ -93,7 +93,8 @@ large forgotten files and programs that start with the system for no reason.
   of hard drives on Windows) run on request.
 - **Scheduled cleanup** (off until you turn it on): every week or every four weeks, the
   system's own scheduler cleans the safe categories that need no administrator rights, and the
-  app shows how the last run went.
+  app shows how the last run went. After each run, a system notification tells you when a drive
+  is almost full.
 - **Battery health**: how much charge the battery still holds against what it was made to hold,
   and its charge cycles, with a tip on Home when it is worn (below 80 %).
 - **Make Windows lighter**: turn off ads, suggestions, tracking and extras you do not use. A

@@ -510,6 +510,9 @@ impl State {
                     style::warn(),
                 ));
             }
+            for low in &run.low {
+                spans.push(Span::styled(format!(" {}", low.message()), style::warn()));
+            }
         } else if status.frequency.is_none() {
             spans.push(Span::styled(
                 format!(" · {}", tr("s turns it on for the safe categories")),

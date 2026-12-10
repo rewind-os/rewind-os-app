@@ -3722,6 +3722,7 @@ dependencies = [
  "parking_lot 0.13.0",
  "pelite",
  "rayon",
+ "rewind-os-i18n",
  "rewind-os-platform",
  "same-file",
  "serde",

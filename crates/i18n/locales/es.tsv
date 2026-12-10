@@ -1368,3 +1368,35 @@ Compact OS is off; Windows' files are stored uncompressed again.	Compact OS est�
 Compact OS	Compact OS
 Turn Compact OS on?	¿Activar Compact OS?
 Turn Compact OS off?	¿Desactivar Compact OS?
+OneDrive files kept on this computer and not used in six months; those kept on this device on purpose are left out	Archivos de OneDrive guardados en este equipo y sin usar en seis meses; los que guardas en este dispositivo a propósito quedan fuera
+Make OneDrive files online-only: they stay in the cloud and download again when opened	Deja archivos de OneDrive solo en línea: siguen en la nube y se descargan de nuevo al abrirlos
+Made OneDrive files online-only	Dejó archivos de OneDrive solo en línea
+{n} OneDrive files you have not used in six months take {size} here	{n} archivos de OneDrive que no usas desde hace seis meses ocupan {size} aquí
+Made online-only, they stay in OneDrive and download again when you open them.	Si los dejas solo en línea, siguen en OneDrive y se descargan de nuevo cuando los abres.
+Files in OneDrive you have not opened or changed in six months, kept on this computer. Made online-only, they stay in OneDrive and in their folder, and download again when you open them. Files you keep on this device stay.	Archivos de OneDrive que no has abierto ni cambiado en seis meses, guardados en este equipo. Si los dejas solo en línea, siguen en OneDrive y en su carpeta, y se descargan de nuevo cuando los abres. Los que guardas siempre en este dispositivo se quedan.
+You keep this file on this device; it stays.	Guardas este archivo siempre en este dispositivo; se queda.
+This file is online-only already.	Este archivo ya está solo en línea.
+Not a OneDrive file kept on this computer.	No es un archivo de OneDrive guardado en este equipo.
+OneDrive files you have not used in months, made online-only	Archivos de OneDrive que no usas desde hace meses, dejados solo en línea
+{n} files are online-only now; OneDrive frees {size} in a moment.	{n} archivos están ahora solo en línea; OneDrive libera {size} en un momento.
+{n} files stayed on this computer.	{n} archivos se quedaron en este equipo.
+OneDrive is not set up on this computer.	OneDrive no está configurado en este equipo.
+Left as they were	Se quedaron como estaban
+Every OneDrive file on this computer was used in the last six months, is online-only or is kept on this device.	Todos los archivos de OneDrive de este equipo se usaron en los últimos seis meses, están solo en línea o se guardan en este dispositivo.
+Unused here	Sin usar aquí
+Kept on this device	Guardado en este dispositivo
+Never offered	Nunca se ofrece
+Online-only	Solo en línea
+Downloaded when opened	Se descarga al abrirlo
+Select all	Seleccionar todo
+Make online-only ({size})	Dejar solo en línea ({size})
+When it was last opened or changed	Cuándo se abrió o cambió por última vez
+{n} files ({size}) stay in OneDrive and in their folders, and download again when you open them, which needs the internet. OneDrive frees their space in a moment.	{n} archivos ({size}) siguen en OneDrive y en sus carpetas, y se descargan de nuevo cuando los abres, para lo que hace falta internet. OneDrive libera su espacio en un momento.
+Make these files online-only?	¿Dejar estos archivos solo en línea?
+Make online-only	Dejar solo en línea
+Choose	Elegir
+All	Todos
+Chosen	Elegidos
+… and {n} more	… y {n} más
+{n} files not used in six months take {size} on this computer.	{n} archivos sin usar en seis meses ocupan {size} en este equipo.
+Kept on this device: {size}	Guardado en este dispositivo: {size}

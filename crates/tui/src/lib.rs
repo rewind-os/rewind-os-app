@@ -16,6 +16,7 @@ pub mod lighten;
 mod list;
 pub mod maintenance;
 pub mod models;
+pub mod onedrive;
 pub mod processes;
 pub mod programs;
 pub mod scan;

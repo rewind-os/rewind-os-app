@@ -182,6 +182,9 @@ enum Command {
     /// Flatpak runtimes no installed app uses (Linux).
     #[command(subcommand)]
     Flatpak(Flatpak),
+    /// OneDrive files kept on this computer and not used in six months (Windows).
+    #[command(subcommand)]
+    Onedrive(Onedrive),
     /// Docker's build cache and images without a name.
     #[command(subcommand)]
     Docker(Docker),
@@ -461,6 +464,19 @@ enum Flatpak {
 }
 
 #[derive(Subcommand)]
+enum Onedrive {
+    /// The files, largest first; those kept on this device on purpose are left out.
+    List,
+    /// Make them online-only: they stay in OneDrive and download again when opened.
+    Free {
+        /// Only these files, as `onedrive list` shows them; every one it lists without any.
+        paths: Vec<std::path::PathBuf>,
+        #[arg(long)]
+        yes: bool,
+    },
+}
+
+#[derive(Subcommand)]
 enum Restore {
     /// The restore points and shadow copies, and the space they take.
     List,
@@ -544,6 +560,7 @@ const ONLY_SOME_SYSTEMS: &[(&str, &str)] = &[
     ("kernels", "kernels.list"),
     ("snaps", "snaps.list"),
     ("flatpak", "flatpak.list"),
+    ("onedrive", "onedrive.list"),
     ("upgrade", "upgrade.report"),
     ("snapshots", "snapshots.list"),
     ("restore", "restore.list"),
@@ -907,6 +924,11 @@ fn build(command: Command, json: &mut bool) -> Result<Option<Request>, String> {
         Command::Flatpak(Flatpak::Clean { runtimes, yes }) => {
             confirm(yes)?;
             Request::FlatpakClean { runtimes }
+        }
+        Command::Onedrive(Onedrive::List) => Request::OneDriveList,
+        Command::Onedrive(Onedrive::Free { paths, yes }) => {
+            confirm(yes)?;
+            Request::OneDriveFree { paths }
         }
         Command::Restore(Restore::List) => Request::RestoreList,
         Command::Restore(Restore::Clean { yes }) => {
@@ -2346,6 +2368,71 @@ fn print_human(response: &Response, top: usize) {
                             ("size", &bytes(report.reclaimable()))
                         ],
                     ))
+                );
+            }
+        }
+        Response::OnedriveFiles(report) => {
+            for f in report.files.iter().take(top) {
+                println!(
+                    "{}  {}  {}",
+                    paint::size(format!("{:>10}", bytes(f.bytes))),
+                    paint::muted(f.last_used.map(local_date).unwrap_or_default()),
+                    f.path.display()
+                );
+            }
+            if report.files.len() > top {
+                println!(
+                    "{}",
+                    paint::muted(trf(
+                        "… and {n} more",
+                        &[("n", &count((report.files.len() - top) as u64))]
+                    ))
+                );
+            }
+            if report.folders.is_empty() {
+                println!("{}", tr("OneDrive is not set up on this computer."));
+            } else if report.files.is_empty() {
+                println!(
+                    "{}",
+                    paint::good(tr(
+                        "Every OneDrive file on this computer was used in the last six months, is online-only or is kept on this device."
+                    ))
+                );
+            } else {
+                println!(
+                    "\n{}",
+                    paint::heading(trf(
+                        "{n} files not used in six months take {size} on this computer.",
+                        &[
+                            ("n", &count(report.files.len() as u64)),
+                            ("size", &bytes(report.bytes()))
+                        ],
+                    ))
+                );
+            }
+            println!(
+                "{}",
+                paint::muted(trf(
+                    "Kept on this device: {size}",
+                    &[("size", &bytes(report.kept_on_device))]
+                ))
+            );
+        }
+        Response::OnedriveFreed(done) => {
+            println!(
+                "{}",
+                trf(
+                    "{n} files are online-only now; OneDrive frees {size} in a moment.",
+                    &[
+                        ("n", &count(done.files.len() as u64)),
+                        ("size", &bytes(done.bytes))
+                    ]
+                )
+            );
+            for (path, why) in &done.failed {
+                println!(
+                    "{}",
+                    paint::warn(format!("{}: {}", path.display(), tr_text(why)))
                 );
             }
         }

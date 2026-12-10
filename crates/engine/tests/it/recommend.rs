@@ -441,3 +441,19 @@ fn compact_os_is_suggested_only_while_off_and_a_drive_is_tight() {
     assert!(advice(10, false).is_none());
     assert!(advice(10, true).is_some_and(|r| r.action == Action::Maintenance));
 }
+
+#[test]
+fn unused_onedrive_files_are_named_from_a_gigabyte_and_lead_to_their_page() {
+    let advice = |onedrive_unused| {
+        rules(&Facts {
+            drives: vec![drive(500, 300)],
+            onedrive_unused,
+            ..Facts::default()
+        })
+        .into_iter()
+        .find(|r| r.id == "onedrive_unused")
+    };
+    assert!(advice(None).is_none());
+    assert!(advice(Some((40, 300 * 1024 * 1024))).is_none());
+    assert!(advice(Some((40, 3 * GB))).is_some_and(|r| r.action == Action::OneDrive));
+}

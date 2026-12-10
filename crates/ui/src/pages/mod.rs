@@ -8,6 +8,7 @@ pub mod leftovers;
 pub mod lighten;
 pub mod maintenance;
 pub mod models;
+pub mod onedrive;
 pub mod overview;
 pub mod processes;
 pub mod programs;

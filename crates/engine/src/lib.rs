@@ -26,6 +26,7 @@ pub mod macapps;
 pub mod maintenance;
 pub mod mft;
 pub mod models;
+pub mod onedrive;
 pub mod packages;
 pub mod power;
 pub mod processes;
@@ -524,6 +525,17 @@ pub const TOOLS: &[ToolSpec] = &[
     .changes()
     .only(WINDOWS),
     ToolSpec::new(
+        "onedrive.list",
+        "OneDrive files kept on this computer and not used in six months; those kept on this device on purpose are left out",
+    )
+    .only(WINDOWS),
+    ToolSpec::new(
+        "onedrive.free",
+        "Make OneDrive files online-only: they stay in the cloud and download again when opened",
+    )
+    .changes()
+    .only(WINDOWS),
+    ToolSpec::new(
         "compact_os.status",
         "Whether Windows keeps its own files compressed (Compact OS)",
     )
@@ -779,6 +791,14 @@ pub enum Request {
     RestoreClean,
     #[serde(rename = "maintenance.hibernation")]
     Hibernation { enabled: bool },
+    #[serde(rename = "onedrive.list")]
+    OneDriveList,
+    /// Files as `onedrive.list` gave them; empty means every one it offers.
+    #[serde(rename = "onedrive.free")]
+    OneDriveFree {
+        #[serde(default)]
+        paths: Vec<PathBuf>,
+    },
     #[serde(rename = "compact_os.status")]
     CompactOsStatus,
     #[serde(rename = "compact_os.set")]
@@ -818,6 +838,8 @@ pub enum Response {
     Activity(activity::Report),
     Undone(activity::Undone),
     Upgrade(upgrade::Report),
+    OnedriveFiles(onedrive::Report),
+    OnedriveFreed(onedrive::Freed),
     CompactOs(compactos::Status),
     CompactOsChanged(compactos::Changed),
     Snapshots(Vec<snapshots::Snapshot>),
@@ -1057,6 +1079,10 @@ impl Engine {
             Request::SnapshotsList => snapshots::list().map(Response::Snapshots),
             Request::SnapshotsClean => snapshots::delete(task).map(Response::SnapshotsDeleted),
             Request::UpgradeReport => upgrade::report(task).map(Response::Upgrade),
+            Request::OneDriveList => onedrive::list(task).map(Response::OnedriveFiles),
+            Request::OneDriveFree { paths } => {
+                onedrive::free(paths, task).map(Response::OnedriveFreed)
+            }
             Request::CompactOsStatus => compactos::status().map(Response::CompactOs),
             Request::CompactOsSet { on } => compactos::set(on).map(Response::CompactOsChanged),
             Request::UpgradeSettings => {
@@ -1160,6 +1186,8 @@ impl Request {
             Request::SnapshotsList => "snapshots.list",
             Request::SnapshotsClean => "snapshots.clean",
             Request::UpgradeReport => "upgrade.report",
+            Request::OneDriveList => "onedrive.list",
+            Request::OneDriveFree { .. } => "onedrive.free",
             Request::CompactOsStatus => "compact_os.status",
             Request::CompactOsSet { .. } => "compact_os.set",
             Request::UpgradeSettings => "upgrade.settings",

@@ -28,6 +28,8 @@ pub enum Purpose {
     GameUninstall,
     Models,
     ModelRemove,
+    OneDrive,
+    OneDriveFree,
     Duplicates,
     DuplicatesTrash,
     Leftovers,

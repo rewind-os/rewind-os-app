@@ -106,7 +106,9 @@ impl State {
                             | Action::RestorePoints
                             | Action::Maintenance => tr("Review"),
                             Action::Schedule => tr("Set up"),
-                            Action::UnusedPrograms | Action::Games => tr("Review"),
+                            Action::UnusedPrograms | Action::Games | Action::OneDrive => {
+                                tr("Review")
+                            }
                         };
                         let button = if r.level == Level::Tip {
                             widgets::row_button(ui, label, true)
@@ -187,6 +189,7 @@ impl State {
                     shared.games_by_play = true;
                     shared.goto = Some(Page::Games);
                 }
+                Action::OneDrive => shared.goto = Some(Page::OneDrive),
                 Action::RestorePoints | Action::Maintenance => {
                     shared.goto = Some(Page::Maintenance)
                 }

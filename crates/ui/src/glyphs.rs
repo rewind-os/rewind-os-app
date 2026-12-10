@@ -23,6 +23,7 @@ pub enum Glyph {
     Stack,
     Battery,
     Games,
+    Cloud,
 }
 
 /// Draws `glyph` centred in `rect` (any size; drawn at 16 points).
@@ -211,6 +212,20 @@ pub fn paint(painter: &Painter, rect: Rect, glyph: Glyph, color: Color32) {
             line(arc);
             line(vec![center, center + vec2(0.6, -1.0).normalized() * 4.5]);
             painter.circle_filled(center, 1.2, color);
+        }
+        Glyph::Cloud => {
+            // A cloud: three bumps over a flat base, drawn as one outline.
+            let arc = |center: Pos2, radius: f32, from: f32, to: f32| {
+                (0..=10).map(move |i| {
+                    let a = PI * (from + (to - from) * i as f32 / 10.0);
+                    center + vec2(a.cos(), a.sin()) * radius
+                })
+            };
+            let mut outline: Vec<Pos2> = arc(p(4.5, 10.0), 2.5, 0.5, 1.6).collect();
+            outline.extend(arc(p(8.5, 7.5), 3.5, 1.1, 1.9));
+            outline.extend(arc(p(11.75, 10.0), 2.5, 1.4, 2.5));
+            outline.push(p(4.5, 12.5));
+            line(outline);
         }
         Glyph::Maintenance => {
             painter.circle_stroke(p(8.0, 8.0), 2.5, stroke);

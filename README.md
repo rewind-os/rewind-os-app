@@ -54,6 +54,9 @@ large forgotten files and programs that start with the system for no reason.
 - **AI models**: the models downloaded with Ollama or into Hugging Face's cache, what each takes
   and what removing it gives back (files shared between models counted once), removed one at a
   time after asking.
+- **OneDrive** (Windows): files you have not opened or changed in six months, kept on this
+  computer, made online-only after asking. They stay in OneDrive and download again when opened;
+  files you keep on this device are never offered.
 - **Program leftovers**: folders in Program Files, ProgramData and AppData that no installed
   program, Store app, service, driver, running program, startup entry, tool on the PATH,
   Steam or Battle.net game or audio plugin (VST, CLAP, AAX) refers to. They go to the recycle
@@ -112,6 +115,7 @@ starts as a normal user and, on Windows, offers to restart as administrator when
 | When each program was last opened | ✓ | ✓ (GNOME) | ✓ (Spotlight) |
 | Games (Steam), AI models (Ollama, Hugging Face) | ✓ | ✓ | ✓ |
 | Program leftovers | ✓ | ✓ (`~/.config`, `~/.local/share`) | ✓ (`~/Library`) |
+| OneDrive files made online-only | ✓ | — | — |
 | Make Windows lighter | ✓ | — | — |
 | Maintenance | component store, hibernation, Compact OS, restore points, old driver packages, previous Windows installation, Docker | journal, old kernels (APT), old Snap revisions, unused Flatpak runtimes, Docker | Time Machine's local snapshots, Docker |
 

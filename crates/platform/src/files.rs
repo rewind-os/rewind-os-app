@@ -38,6 +38,83 @@ pub fn is_overlay_compressed(_path: &std::path::Path, _meta: &Metadata) -> bool 
     false
 }
 
+/// How a file of a cloud folder (OneDrive's Files On-Demand) is kept on this computer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CloudState {
+    /// Not a cloud file.
+    NotCloud,
+    /// Only in the cloud, or being made so: opening it downloads it.
+    OnlineOnly,
+    /// On this computer, and the cloud may take it back.
+    Local,
+    /// On this computer because the person keeps it there ("Always keep on this device").
+    KeptOnDevice,
+}
+
+/// The cloud state that Windows' file attributes describe.
+pub fn cloud_state_of(attributes: u32) -> CloudState {
+    const REPARSE_POINT: u32 = 0x0000_0400;
+    const OFFLINE: u32 = 0x0000_1000;
+    const RECALL_ON_OPEN: u32 = 0x0004_0000;
+    const PINNED: u32 = 0x0008_0000;
+    const UNPINNED: u32 = 0x0010_0000;
+    const RECALL_ON_DATA_ACCESS: u32 = 0x0040_0000;
+    if attributes & (OFFLINE | RECALL_ON_OPEN | RECALL_ON_DATA_ACCESS) != 0 {
+        CloudState::OnlineOnly
+    } else if attributes & REPARSE_POINT == 0 {
+        CloudState::NotCloud
+    } else if attributes & PINNED != 0 {
+        CloudState::KeptOnDevice
+    } else if attributes & UNPINNED != 0 {
+        CloudState::OnlineOnly
+    } else {
+        CloudState::Local
+    }
+}
+
+/// How `meta`'s file is kept by a cloud folder.
+#[cfg(windows)]
+pub fn cloud_state(meta: &Metadata) -> CloudState {
+    use std::os::windows::fs::MetadataExt;
+    cloud_state_of(meta.file_attributes())
+}
+
+/// How `meta`'s file is kept by a cloud folder: only Windows has them.
+#[cfg(not(windows))]
+pub fn cloud_state(_meta: &Metadata) -> CloudState {
+    CloudState::NotCloud
+}
+
+/// Asks the cloud folder to keep `path` online only (`attrib +U -P`, Windows' own way), and
+/// checks that it took the request.
+#[cfg(windows)]
+pub fn make_online_only(path: &std::path::Path) -> crate::Result<()> {
+    let text = path.to_str().ok_or_else(|| crate::PlatformError::Io {
+        path: path.to_path_buf(),
+        source: std::io::Error::from(std::io::ErrorKind::InvalidInput),
+    })?;
+    crate::process::run_checked("attrib.exe", &["+U", "-P", text])?;
+    let meta = std::fs::symlink_metadata(path).map_err(|source| crate::PlatformError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    if cloud_state(&meta) == CloudState::OnlineOnly {
+        Ok(())
+    } else {
+        Err(crate::PlatformError::Command {
+            program: "attrib.exe".to_owned(),
+            code: None,
+            detail: "the file did not change".to_owned(),
+        })
+    }
+}
+
+/// Keeping a file online only: only Windows' cloud folders do it.
+#[cfg(not(windows))]
+pub fn make_online_only(_path: &std::path::Path) -> crate::Result<()> {
+    Err(crate::PlatformError::Unsupported("online-only files"))
+}
+
 /// The space `meta`'s file takes on the disk. On Linux and macOS: the blocks allocated to it.
 /// On Windows: the allocated size of compressed, sparse and cloud files (which can be far less
 /// than their length, or nothing), asked only for those so a scan stays as fast; other files
@@ -396,5 +473,27 @@ mod virtual_tests {
         assert!(repeated_mounts_in(&wsl, Path::new("/mnt")).is_empty());
         // Scanning `/run`: `/run/user` stays, since `/mnt/wslg` is not in the scan.
         assert!(!skipped("/run").iter().any(|d| d == Path::new("/run/user")));
+    }
+}
+
+#[cfg(test)]
+mod cloud_tests {
+    use super::{CloudState, cloud_state_of};
+
+    #[test]
+    fn only_a_cloud_file_nobody_keeps_on_the_device_counts_as_local() {
+        // A OneDrive file on this computer: a reparse point and the archive bit.
+        assert_eq!(cloud_state_of(0x0000_0420), CloudState::Local);
+        // The same with "Always keep on this device"; and with both marks, as desktop.ini has.
+        assert_eq!(cloud_state_of(0x0008_0420), CloudState::KeptOnDevice);
+        assert_eq!(
+            cloud_state_of(0x0018_0026 | 0x400),
+            CloudState::KeptOnDevice
+        );
+        // Online only, or asked to be.
+        assert_eq!(cloud_state_of(0x0040_1420), CloudState::OnlineOnly);
+        assert_eq!(cloud_state_of(0x0010_0420), CloudState::OnlineOnly);
+        // A plain file.
+        assert_eq!(cloud_state_of(0x0000_0020), CloudState::NotCloud);
     }
 }

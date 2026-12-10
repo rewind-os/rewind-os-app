@@ -430,3 +430,20 @@ fn only_a_time_machine_date_reaches_tmutil() {
         assert!(!is_time_machine_date(bad), "{bad}");
     }
 }
+
+#[test]
+fn only_files_inside_a_onedrive_folder_can_be_made_online_only() {
+    let folders = vec![
+        std::path::PathBuf::from("/users/me/OneDrive"),
+        std::path::PathBuf::from("/users/me/OneDrive - Work"),
+    ];
+    let inside =
+        |p: &str| rewind_os_engine::safety::is_inside_onedrive(&folders, std::path::Path::new(p));
+    assert!(inside("/users/me/OneDrive/Pictures/trip.jpg"));
+    assert!(inside("/users/me/OneDrive - Work/report.pdf"));
+    // The folder itself, a sibling whose name only starts the same, and a way out.
+    assert!(!inside("/users/me/OneDrive"));
+    assert!(!inside("/users/me/OneDrive backup/old.zip"));
+    assert!(!inside("/users/me/OneDrive/../Documents/cv.pdf"));
+    assert!(!inside("/users/me/Documents/cv.pdf"));
+}

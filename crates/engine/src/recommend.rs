@@ -66,6 +66,8 @@ pub enum Action {
     UnusedPrograms,
     /// Open the games, least recently played first.
     Games,
+    /// Open the OneDrive files not used in months.
+    OneDrive,
     /// Open junk cleanup, where the scheduled cleanup is turned on.
     Schedule,
 }
@@ -161,6 +163,8 @@ pub struct Facts {
     pub unused_programs: Option<(usize, u64)>,
     /// Games last played over a year ago (known last play only): how many and what they take.
     pub unplayed_games: Option<(usize, u64)>,
+    /// OneDrive files kept on this computer and unused for months: how many, and their size.
+    pub onedrive_unused: Option<(usize, u64)>,
 }
 
 /// A program not opened for this long is worth asking about.
@@ -609,6 +613,21 @@ pub fn rules(facts: &Facts) -> Vec<Recommendation> {
         });
     }
 
+    if let Some((n, bytes)) = facts.onedrive_unused
+        && n > 0
+        && bytes >= GB
+    {
+        out.push(Recommendation {
+            id: "onedrive_unused",
+            level: Level::Tip,
+            title: "{n} OneDrive files you have not used in six months take {size} here",
+            detail: "Made online-only, they stay in OneDrive and download again when you open them.",
+            args: vec![("n", n.to_string()), ("size", size(bytes))],
+            saving: Some(bytes),
+            action: Action::OneDrive,
+        });
+    }
+
     // macOS frees them itself when space runs short; worth a word only when the drive is tight.
     if let Some(n) = facts.local_snapshots.filter(|n| *n > 0)
         && system_drive_tight
@@ -832,6 +851,13 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
                 .collect();
             (!old.is_empty()).then(|| (old.len(), old.iter().map(|g| g.bytes).sum::<u64>()))
         });
+        let onedrive_unused = s.spawn(|| {
+            if !tool_available("onedrive.list") {
+                return None;
+            }
+            let report = crate::onedrive::list(&crate::Task::new()).ok()?;
+            Some((report.files.len(), report.bytes()))
+        });
         let docker = s.spawn(|| {
             crate::docker::installed()
                 .then(|| crate::docker::report(&crate::Task::new()))
@@ -906,6 +932,7 @@ pub fn recommend(task: &Task) -> Vec<Recommendation> {
             local_snapshots: local_snapshots.join().unwrap_or_default(),
             unused_programs: unused_programs.join().unwrap_or_default(),
             unplayed_games: unplayed_games.join().unwrap_or_default(),
+            onedrive_unused: onedrive_unused.join().unwrap_or_default(),
         }
     });
     rules(&facts)

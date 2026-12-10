@@ -799,3 +799,15 @@ pub fn is_removable_flatpak_runtime(reference: &str) -> bool {
         && (id.ends_with(".Platform") || id.ends_with(".Sdk"))
         && id.split('.').count() >= 3
 }
+
+/// English reason; translate with `rewind_os_i18n::tr`.
+pub const NOT_ONEDRIVE: &str = "Not a OneDrive file kept on this computer.";
+
+/// `path` is inside one of the OneDrive `folders` (not a folder itself), with no `..` that
+/// could lead out of it.
+pub fn is_inside_onedrive(folders: &[PathBuf], path: &Path) -> bool {
+    !path.components().any(|c| matches!(c, Component::ParentDir))
+        && folders
+            .iter()
+            .any(|folder| path != folder.as_path() && path.starts_with(folder))
+}

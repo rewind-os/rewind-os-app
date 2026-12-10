@@ -5,7 +5,7 @@
 use crate::jobs::{Jobs, Purpose};
 use crate::{
     build_folders, cleanup, duplicates, games, health, home, leftovers, lighten, maintenance,
-    models, processes, programs, scan, speed, startup, style, vdisks,
+    models, onedrive, processes, programs, scan, speed, startup, style, vdisks,
 };
 use ratatui::Frame;
 use ratatui::crossterm::event::{
@@ -43,10 +43,11 @@ pub enum View {
     Speed,
     Windows,
     Vdisks,
+    OneDrive,
 }
 
 impl View {
-    pub const ALL: [View; 16] = [
+    pub const ALL: [View; 17] = [
         View::Home,
         View::Scan,
         View::Cleanup,
@@ -64,6 +65,7 @@ impl View {
         // Last, so the keys of the views before stay as they were.
         View::Games,
         View::Models,
+        View::OneDrive,
     ];
 
     /// Whether this system has what the view shows: views of other systems are left out.
@@ -74,6 +76,7 @@ impl View {
             View::Speed => tool("power.list") || tool("boot.report"),
             View::Windows => tool("tweaks.list"),
             View::Vdisks => tool("vdisk.list"),
+            View::OneDrive => tool("onedrive.list"),
             _ => true,
         }
     }
@@ -101,6 +104,7 @@ impl View {
             View::Speed => tr("Speed"),
             View::Windows => "Windows",
             View::Vdisks => tr("Virtual disks"),
+            View::OneDrive => "OneDrive",
         }
     }
 
@@ -127,6 +131,7 @@ impl View {
             View::Speed => &["speed", "boot", "power", "start"],
             View::Windows => &["windows", "lighten", "tweaks", "apps"],
             View::Vdisks => &["vdisks", "virtual", "wsl", "docker"],
+            View::OneDrive => &["onedrive", "cloud"],
         };
         names.iter().any(|n| n.starts_with(&typed))
             || self.title().to_lowercase().starts_with(&typed)
@@ -159,6 +164,7 @@ pub struct App {
     pub vdisks: vdisks::State,
     pub games: games::State,
     pub models: models::State,
+    pub onedrive: onedrive::State,
     mode: Mode,
     /// A line for the bottom bar, and whether it is an error.
     message: Option<(String, bool)>,
@@ -186,6 +192,7 @@ impl App {
             vdisks: vdisks::State::default(),
             games: games::State::default(),
             models: models::State::default(),
+            onedrive: onedrive::State::default(),
             cleanup: cleanup::State::default(),
             startup: startup::State::default(),
             programs: programs::State::default(),
@@ -217,6 +224,7 @@ impl App {
             View::Vdisks => self.vdisks.open(),
             View::Games => self.games.open(),
             View::Models => self.models.open(),
+            View::OneDrive => self.onedrive.open(),
             View::Home | View::Scan | View::Duplicates | View::BuildFolders => Vec::new(),
         }
     }
@@ -238,6 +246,7 @@ impl App {
             View::Vdisks => self.vdisks.captures_keys(),
             View::Games => self.games.captures_keys(),
             View::Models => self.models.captures_keys(),
+            View::OneDrive => self.onedrive.captures_keys(),
             View::Home => self.home.captures_keys(),
         }
     }
@@ -327,6 +336,7 @@ impl App {
             View::Vdisks => self.vdisks.key(key, jobs),
             View::Games => self.games.key(key, jobs),
             View::Models => self.models.key(key, jobs),
+            View::OneDrive => self.onedrive.key(key, jobs),
         }
     }
 
@@ -454,6 +464,7 @@ impl App {
             Purpose::Vdisks | Purpose::Compact => self.vdisks.finished(purpose, outcome),
             Purpose::Games | Purpose::GameUninstall => self.games.finished(purpose, outcome),
             Purpose::Models | Purpose::ModelRemove => self.models.finished(purpose, outcome),
+            Purpose::OneDrive | Purpose::OneDriveFree => self.onedrive.finished(purpose, outcome),
         }
     }
 
@@ -529,6 +540,7 @@ impl App {
             View::Vdisks => self.vdisks.draw(frame, body, jobs),
             View::Games => self.games.draw(frame, body, jobs),
             View::Models => self.models.draw(frame, body, jobs),
+            View::OneDrive => self.onedrive.draw(frame, body, jobs),
         }
 
         let line = match (&self.mode, &self.message) {
@@ -562,6 +574,7 @@ impl App {
                     View::Vdisks => self.vdisks.hints(),
                     View::Games => self.games.hints(),
                     View::Models => self.models.hints(),
+                    View::OneDrive => self.onedrive.hints(),
                 });
                 if !self.captured() {
                     hints.push(("1-0", tr("Views")));
